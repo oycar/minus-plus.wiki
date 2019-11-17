@@ -368,14 +368,13 @@ Thus a later sale could be
 2013 Feb 19,  WAA.ASX,          ANZ,       4277.84,    -3648,   8.56,     2011 Feb 17,     GST,    # Disposal of 3648 units of WAA.ASX purchased on 2011 Feb 17
 ```
 
-This would dispose of units purchased on 2011 Feb 17 in FIFO order; which would have the effect as
-One small change is that the label is always the last option before any document links or comments
-so  the label occurs after the GST-FLAG whereas a purchase date occurs before any flags or labels;
+This would dispose of units purchased on 2011 Feb 17 in FIFO order. If a label were specified the precise parcel can 
+be now identified;
 
 ```
 # DATE       CREDIT ACCOUNT DEBIT ACCOUNT   AMOUNT     UNITS  BROKERAGE  GST-FLAG    LABEL      COMMENTS
 #_____________________________________________________________________________________________________________
-2013 Feb 19,  WAA.ASX,          ANZ,       4277.84,    -3648,    8.56,     GST,      "First",   # Disposal of 3648 units of WAA.ASX from parcel "First" 2011 Feb 17
+2013 Feb 19,  WAA.ASX,          ANZ,       4277.84,    -3648,    8.56,     GST,      "First",   # Disposal of 3648 units of WAA.ASX from parcel "First" purchased on 2011 Feb 17
 ```
 
 But a different result to
