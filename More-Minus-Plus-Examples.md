@@ -475,4 +475,5 @@ To create a new liability to support a TRIS use the following syntax
 ```
 This will create a pot of $100,000 to support an income stream; it will be apportioned automatically between 
 tax-free and taxable funds, as will any payments made from it. (Note this is a **LIABILITY** so payments are debited
-to the stream; and credited to the asset account, since this is an outgoing of the fund.)
+to the stream; and credited to the asset account, since this is an outgoing of the fund.) (**LIABILITY.MEMBER.STREAM** is a 
+required class name for this to work.)
