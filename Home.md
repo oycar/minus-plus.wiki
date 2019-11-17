@@ -1,20 +1,22 @@
 # Minus-Plus Usage and Requirements
 
-_mpx - Minus-Plus taX_
+_mpx - Minus-Plus Accounting
 _Command line accounting and financial reporting for investors_
 
-_mpx_ is a command line accounting application which processes human readable text only journal files into
+_Minus Plus_ is a command line accounting application which processes human readable text only journal files into
 financial records which can track investment income gains and losses and generate end of financial year
 reports and tax statements. Currently the tax reporting is designed for
 Australian entities, including individuals, companies, self managed super funds and discretionary trusts. It meets the
-basic [Australian requirements](https://www.ato.gov.au/General/Other-languages/In-detail/Information-in-other-languages/Record-keeping-for-small-businesses/).
+basic [Australian requirements](https://www.ato.gov.au/General/Other-languages/In-detail/Information-in-other-languages/Record-keeping-for-small-businesses/). _Minus Plus_ is modular enough that with the right knowledge other 
+tax jurisdictions could be handled too.
 
 Whereas many command line accounting packages are aimed at day-to-day record keeping
-_mpx_  is focused more on the needs of the investor, since it can track the values of asset portfolios and prepare statements suitable for tax reporting.
+_Minus Plus_  is focused more on the needs of the investor, since it tracks the values of assets, liabilities and 
+prepares financial statements suitable for tax preparation
 
 ## Installation
 
-To install _mpx_ simply clone the git repository and ensure that the _mpx_ shell script is in your command path. The files contained in the repository are held within a
+To install _Minus Plus_ simply clone the git repository and ensure that the _mpx_ shell script is in your command path. The files contained in the repository are held within a
 single folder and consist of:
 
 * _mpx_ - a bash shell script which processes command line arguments, invokes the preprocessor and runs the resulting awk script
@@ -31,40 +33,59 @@ single folder and consist of:
 A minimalist install needs the [gawk](https://www.gnu.org/software/gawk/) programming language (at least version 4.2). If you wish to extend or
 modify _mpx_ the general preprocessor [gpp](https://logological.org/gpp) is helpful since _mpx_ employs _gpp_ in many places.
 
-
 ## Running
 
 Once installed the simplest possible usage is
 ```
 mpx journal-file
 ```
-which simply checks that the accounts recorded in the _journal_file_ are correctly balanced, and computes any relevant depreciation,  capital gains, tax adjustments and revaluations. In practice market prices and other information can be provided in a text only data file, here *latest_data.mpxd*, and several journal files can be concatenated together. In this simple invocation processed transactions are simply echoed to the standard output stream; (here output is limited to the first twenty lines.) 
+which simply checks that the accounts recorded in the _journal_file_ are correctly balanced, and computes any relevant depreciation,  capital gains, tax adjustments and revaluations. In practice market prices and other information can be provided in a text only data file, here *latest_data.mpxd*, and several journal files can be concatenated together. In this simple invocation processed transactions are written to the standard output stream; (here output is limited to the first few lines.) 
 ```
-mpx -Zf2020 Import/latest_data.mpxd Journals/cw* | head -20
-2008 Jan 21,       ROB.CON,          CASH,          0,       10.00, # Contribution
-2008 Feb 08,          CASH,     BANK.FEES,          0,       10.00, # Bank Fees
-2008 Feb 20,       ROB.CON,           ANZ,          0,       55.50, # Contribution
-2008 Feb 20,      KATY.NON,           ANZ,          0,    80320.44, # Contribution
-2008 Feb 20,           ANZ,       BHP.ASX,   2076.000,    80370.44, 50.00, # BHP Shares Initial Investment, file:///Users/zcha/CloudStation/Projects/Accounts/CWSF%20Documents/BHP%20Holding%20Statement%202008%20Feb.pdf, file:///Users/zcha/CloudStation/Projects/Accounts/CWSF%20Documents/BHP%20Buy%202008%20Feb.pdf
-2008 Feb 29,       ROB.CON,          CASH,          0,      500.00, # Contribution
-2008 Mar 03,          CASH,         ADMIN,          0,      374.00, # Simple Fund Subscription
-2008 Mar 04,          CASH,        ESAVER,          0,      125.00, # Transfer to Savings
-2008 Mar 04,  ROB.TAX-FREE,        ESAVER,          I,     1583.44, # Rob's Rollin
-2008 Mar 04,   ROB.TAXABLE,        ESAVER,          I,   146525.18, # Rob's Rollin
-2008 Mar 05,           ANZ,          CASH,          0,        5.49, # Transfer to Bank
-2008 Mar 06,          CASH,        ESAVER,          0,        6.48, # Transfer to Savings
-2008 Mar 12,        ESAVER,    TERM00.CUA,          0,    70000.00, 2008 Jun 12, # Term deposit 3 months
-2008 Mar 12,        ESAVER,           ANZ,          0,    50000.00, # Transfer to ANZ Account
-2008 Mar 13,           ANZ,     PXUPA.ASX,    150.000,    10982.95, 32.95, # Initial Investment PXUPA, file:///Users/zcha/CloudStation/Projects/Accounts/CWSF%20Documents/PXUPA%20Holding%20Statement%202008%20Mar.pdf, file:///Users/zcha/CloudStation/Projects/Accounts/CWSF%20Documents/PXUPA%20Buy%202008%20Mar.pdf
-2008 Mar 13,           ANZ,     BENPA.ASX,    150.000,    13270.45, 32.95, # Initial Investment BENPA, file:///Users/zcha/CloudStation/Projects/Accounts/CWSF%20Documents/BENPA%20Holding%20Statement%202008%20Mar.pdf, file:///Users/zcha/CloudStation/Projects/Accounts/CWSF%20Documents/BENPA%20Buy%202008%20Mar.pdf
-2008 Mar 13,           ANZ,     SGBPD.ASX,    110.000,    10537.95, 32.95, # Initial Investment - SGBPD, file:///Users/zcha/CloudStation/Projects/Accounts/CWSF%20Documents/SGBPD%20Holding%20Statement%202008%20Mar.pdf, file:///Users/zcha/CloudStation/Projects/Accounts/CWSF%20Documents/SGBPD%20Buy%202008%20Mar.pdf
-2008 Mar 13,           ANZ,     IAGPB.ASX,    150.000,    14732.95, 32.95, # Initial Investment IAGPB, file:///Users/zcha/CloudStation/Projects/Accounts/CWSF%20Documents/IAGPB%20Holding%20Statement%202008%20Mar.pdf, file:///Users/zcha/CloudStation/Projects/Accounts/CWSF%20Documents/IAGPB%20Buy%202008%20Mar.pdf
-2008 Mar 13,           ANZ,        ESAVER,          0,      475.00, # Transfer to ESAVER
-2008 Mar 18,       ANZ.INT,           ANZ,          0,       50.29, # Interest (ANZ)
+mpx -Z Journals/*.jrn
+2016 Jan 10,      CREDITOR,   SUNDRY.FEES,      800.00,           , # Register company, file:///Users/zcha/CloudStation/Projects/Accounts/KSH%20Documents/KSH%20Incorporation%20Letter%202016%20Jan.pdf
+2016 Jan 17, # Company Certificates, file:///Users/zcha/CloudStation/Projects/Accounts/KSH%20Documents/KSH%20Incorporation%20Application%202016%20Jan.pdf, file:///Users/zcha/CloudStation/Projects/Accounts/KSH%20Documents/KSH%20Corporate%20Key%202016%20Jan.pdf, file:///Users/zcha/CloudStation/Projects/Accounts/KSH%20Documents/KSH%20Company%20Registration%20Certificate%202016%20Jan%2017.pdf
+2016 Jan 21,      CREDITOR,   SUNDRY.FEES,     1428.90,           , # Register company, file:///Users/zcha/CloudStation/Projects/Accounts/KSH%20Documents/KSH%20Incorporation%20Fees%202016%20Jan.pdf
+2016 Jan 28, # Public Officer Form, file:///Users/zcha/CloudStation/Projects/Accounts/KSH%20Documents/KSH%20Public%20Officer%202016%20Jan.pdf
+2016 Feb 18,      KATY.KSH,          CASH,      100.00,    100.000, # Louise 100 Shares
+2016 Feb 18,       ROB.KSH,          CASH,      100.00,    100.000, # Rob 100 Shares
+2016 Feb 19, # KSH Tax File Number, file:///Users/zcha/CloudStation/Projects/Accounts/KSH%20Documents/KSH%20TFN%20Advice%202016%20Feb.pdf
+2016 Jun 21,      CTH.LOAN,          CASH,  5000000.00,           , # Cole Thomas Holding Loan - no maturity set, file:///Users/zcha/CloudStation/Projects/Accounts/KSH%20Documents/CTH%20Wind%20Up%202017%20May.pdf, file:///Users/zcha/CloudStation/Projects/Accounts/KSH%20Documents/CTH%20Credit%202016%20Jun.pdf
+2016 Jun 21,          CASH,        DEBTOR,        6.83,           , # Transfer Fees
+2016 Jun 22,          CASH,           NAB,    42000.00,           , # Bank Transfer from CUA Everyday Business A/C to NAB Trade A/C
+2016 Jun 22,          CASH,  TERM_K01.CUA,  1600000.00,           , 2016 Jul 22, # New Term Deposit
+2016 Jun 22,          CASH,  TERM_K02.CUA,  1200000.00,           , 2016 Aug 22, # New Term Deposit
+2016 Jun 22,          CASH,  TERM_K03.CUA,   800000.00,           , 2016 Sep 22, # New Term Deposit
+2016 Jun 22,          CASH,  TERM_K04.CUA,   400000.00,           , 2016 Oct 22, # New Term Deposit
+2016 Jun 22,          CASH,  TERM_K05.CUA,   400000.00,           , 2016 Dec 22, # New Term Deposit
+2016 Jun 22,          CASH,  TERM_K06.CUA,   400000.00,           , 2017 Apr 22, # New Term Deposit
+2016 Jun 30,        DEBTOR,          CASH,        1.76,           , # CUA Interest
+2016 Jun 30,        DEBTOR,           NAB,        0.96,           , # NABTRADE
+2016 Jun 30,        DEBTOR,   SUNDRY.FEES,        4.11,           , # Write off expense as dividend
+2016 Jun 30, # Nab Trade Bank Statement, file:///Users/zcha/CloudStation/Projects/Accounts/KSH%20Documents/NAB%20Statement%202016%20Jun.pdf
+2016 Jul 18, # Chess Sponsorship Accounts, file:///Users/zcha/CloudStation/Projects/Accounts/KSH%20Documents/Chess%20Sponsorship%202016%20Jul%20NAB%20On.pdf, file:///Users/zcha/CloudStation/Projects/Accounts/KSH%20Documents/Chess%20Sponsorship%202016%20Jul%20ANZ%20On.pdf
+2016 Jul 19,          CASH,           ANZ,    61000.00,           , # Bank Transfer from Everyday Business to ANZ Share Investing
+2016 Jul 21,          CASH,      SOFTWARE,      358.05,           , # BGL Simple Ledger
+2016 Jul 21,           ANZ,       AUI.ASX,    25387.45,   3450.000, 29.95, # Australian United In, file:///Users/zcha/CloudStation/Projects/Accounts/KSH%20Documents/AUI%20Holding%20Statement%202016%20Jul.pdf, file:///Users/zcha/CloudStation/Projects/Accounts/KSH%20Documents/AUI%20Buy%202016%20Jul.pdf
+2016 Jul 21, # CUA Statement, file:///Users/zcha/CloudStation/Projects/Accounts/KSH%20Documents/CUA%20Statement%202016%20Jul.pdf
+2016 Jul 22,  TERM_K01.INT,          CASH,     1170.49,           , # Term Deposit Interest
+2016 Jul 22,  TERM_K01.INT,          CASH,     1124.59,           , # Term Deposit Interest
+2016 Jul 22, FRANKING.STAMPED,      FRANKING,     1124.59,           , Increase Franking Balance
+2016 Jul 22,          CASH, TAX.WITHOLDING,     1124.59,           , # Term Deposit Interest - Tax withheld
+2016 Jul 22,          CASH,  TERM_K01.CUA,        0.00,           , 2016 Aug 22, # Renew Term Deposit
+2016 Jul 27,          CASH,           ANZ,    80000.00,           , # Bank Transfer from Everyday Business to ANZ Share Investing
+2016 Jul 27,           ANZ,     WHFPB.ASX,    21036.93,    191.000, 23.11, # Whitefield Ltd Conf, file:///Users/zcha/CloudStation/Projects/Accounts/KSH%20Documents/WHFPB%20Holding%20Statement%202016%20Jul.pdf, file:///Users/zcha/CloudStation/Projects/Accounts/KSH%20Documents/WHFPB%20Buy%202016%20Jul.pdf
+2016 Jul 29,           NAB,          CASH,    10000.00,           , # Bank Transfer from NAB Trade A/C to CUA Everyday Business A/C
+2016 Jul 29,       ANZ.INT,           ANZ,        9.11,           , # ANZ
+2016 Jul 29,       NAB.INT,           NAB,        3.48,           , # NABTRADE
+2016 Jul 29,           NAB,          CASH,    10000.00,           , # Bank Transfer from NAB Trade A/C to CUA Everyday Business A/C
+2016 Jul 29, FRANKING.STAMPED,      FRANKING,        4.00,           , Increase Franking Balance
+2016 Jul 29,           ANZ, TAX.WITHOLDING,        4.00,           , # ATO
+2016 Aug 02,           NAB,          CASH,    10000.00,           , # Bank Transfer from NAB Trade A/C to CUA Everyday Business A/C
+2016 Aug 05,        PAYPAL,          CASH,        0.15,           , # Paypal
 ```
 The above invocation suppresses end of financial year reporting with use of the _-Z_ toggle; by default these reports are printed to the standard error stream. Various types of report can be generated, for example a market gains report for 2017 might be obtained with 
 ```
-mpx -Mf2017 Import/latest_data.mpxd Journals/cw*
+mpx -My2017 Import/latest_data.mpxd Journals/*.jrn
 CW Superannuation Fund
 Market Gains Report for Period Ending 2017 Jun 30
 
@@ -122,26 +143,53 @@ After Application of Deferred Losses
         ____________________________________________
 
 ```
-Many more options are available however, which will be discussed in more detail later. A brief listing can be obtained with
+More options are available however,
+* **-a: account**      Only output transactions involving the named account or class; show running balance.
+* **-d: date-format**  Which date format is used in output, several formats are understood automatically in journal files.
+* **-i**               Give basic information and list options 
+* **-l: log-function** Basic logging for debugging; requires gpp to work and rather haphazard in which arguments it accepts.
+* **-q**               Turn enforcement of dividend qualification off, (it is on by default)
+* **-v: variable**     Record named variables to a _Minus Plus_ state file; particularly useful is **-v Price,Dividend_Date**. If no state file is opened using the **-w** option will print to standard output.
+* **-w: state-file**   Write state-information to the named state-file. If no variables specified dump the whole state. 
+* **-x**               Report extra detail in some financial statements 
+* **-y: year**         Report financial statements for the specified financial year. 
+* **-A**               All financial statements
+* **-B**               Balance sheet - statement of financial position
+* **-C**  Capital gains and losses 
+* **-D**  Depreciation 
+* **-I**  Imputation (Franking) report
+* **-M**  Market gains and losses
+* **-O**  Operating stement, profit and loss 
+* **-Q**  Qualification of dividends 
+* **-T**  Taxation, statement of taxable income 
+* **-Z**  Zero - don't print any reports 
+
+If not specified the default report toggles are **-BCOT**.
+
+Reports are written to the the standard error stream, so here are some example commands 
 ```
-mpx -i
-mpx - Minus-Plus command line accounting and financial reporting
-Copyright (C) 2019  Robert Whitehurst
+# Write default reports to all_reports.txt, default output listing to all.txt in 
+# the named folders; use the specified data file for prices and ex-dividend dates
+mpx Data/latest_data.mpxd Journals/*.jrn > Listings/all.txt 2> Reports/all_reports.txt 
 
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
+# Don't enforce dividend qualification rules; just produce a summary of the bank account SETTLEMENT to standard output
+mpx -q -aSETTLEMENT -Z Journals/*.jrn 
 
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
+# Save a state file of all journals matched by the shell (the file type could be anything really)
+mpx -w State-Files/state_2019.mpxd -Z Import/latest_data.mpxd Journals/journal_201?.jrn > /dev/null 
 
-You should have received a copy of the GNU General Public License
-along with this program.  If not, see <http:#www.gnu.org/licenses/>.
+# Use the state file to get specific financial reports for a given year (2016)
+mpx -xDCMBy2016 State_Files/state_2019.mpxd 
 
-Usage: mpx [-a: show-account-transactions] [-c: journal-currency] [-e export-format] [-f: financial-year] [-i mpx-information-and-copyright-notice] [-l: log-function] [-p: write-price-file] [-s: stop-time] [-v write-variable-1,write_variable-2,...] [-w: write-state-file] [-x show-extra-detail] [-z preprocess_only] [-ABCDIMOQTZ extra-report-toggles] <data-import-file> <state-file> <journal-file>
+# Concatenate a journal file to an existing state-file and produce a tax statement
+mpx -xTy2020 State_Files/state_2019.mpxd Journals/journal_2020.jrn
+
+# Read price data and produce an updated state-file that includes the latest journal too
+mpx -wState_Files/latest_state_file.mpxd Import/csv_price_data.csv State_Files/state_2019.mpxd Journal/journal_2020.jrn
+
+# Or read price data and update the data file - need to include the journal file to ensure prices 
+# of assets newly acquired in the journal file are recorded correctly
+mpx -wData/new_data_file.mpxd -vPrice,Dividend_Date Import/csv_price_data.csv State_Files/state_2019.mpxd Journal/journal_2020.jrn
 ```
 
 The above is only a brief introduction, more details will be given below in following sections. But to begin an explanation is given of the format of [the journal file](https://github.com/oycar/minus-plus/wiki/The-Journal-File).
