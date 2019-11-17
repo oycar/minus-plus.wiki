@@ -1,6 +1,6 @@
 # Minus-Plus Usage and Requirements
 
-_mpx - Minus-Plus Accounting
+_mpx_ - Minus-Plus Accounting
 _Command line accounting and financial reporting for investors_
 
 _Minus Plus_ is a command line accounting application which processes human readable text only journal files into
