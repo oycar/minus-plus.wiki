@@ -1,871 +1,468 @@
-# Transaction Records #
+## Minus-Plus Usage ##
 
-The main input file is the _journal_ consisting of lines of text where most lines describe transactions; for example a simple transaction is
+Here are a number of examples of that extend the examples in the _example.jrn_
+file to demonstrate
+how different financial transactions can be accounted for using _Minus Plus_.
 
-```
-2018 Jun 01,           CBA,     BANK.FEES,          10.00, # CBA Fees
-```
-
-Each transaction is comma-separated list of fields; the first field records the date in one of the several supported [formats](https://github.com/oycar/minus-plus/wiki/Date-Format).
-Normally the next two fields record a credit account (from which money is paid out) and a debit account; which receives the payment. The next field is the amount transacted
-(which in the above example is _$10.00_), with a final optional comment indicated by a _#_ symbol. So the above transaction records that _$10_ was
-paid in bank fees from an account with the short name **CBA**  on June 1st, 2018.   
-
-_Minus Plus_ creates accounts on  the fly when first encountered using their full name to decide what type of
-account each is. The naming system is hierarchical with a dotted _class name_ followed by a colon and a unique
-_leaf name_. On subsequent uses the leaf name alone can be used to identify the account.
-There is some latitude in naming accounts, although certain rules need to be followed for accounts to
-be drawn up properly.
-
-Example bank account names might be as follows:
+# Handling Rent and Property Expenses #
+This is simple - just create appropriate **INCOME** and **EXPENSE** accounts
+These can be as fine grained as required; e.g. a single **EXPENSE** account or alternatively various accounts broken up into agency expenses, repairs, rates could be used.
+In either case financial statements will be produced using the final component
+of the class name as a sub-header; so so if multiple properties were held
+then these could be collected up in one heading with accounts like **INCOME.FIRST.PROPERTY:FIRST.RENT**,
+**INCOME.PROPERTY.SECOND:SECOND.RENT**, and so on; alternatively account names like
+**INCOME.PROPERTY.FIRST_PROPERTY:FIRST.RENT** would create different sub-headings for each property. (The _PROPERTY_ name component is not required.)
 
 ```
-# CLASS.NAME:LEAF.NAME
-#_________________
-ASSET.CURRENT:CASH
-ASSET.CURRENT.BANK:CBA
-ASSET.CURRENT.BANK.CUA:SAVINGS.CUA
+2008 Aug 08,  CASH, EXPENSE.PROPERTY:AGENT.EXPENSE,    52.58, # Rent - Agent's Expenses
+2008 Aug 08,  INCOME.PROPERTY:FARM.RENT,      CASH,   640.00, #
 ```
 
-At the very least a bank account must have the leading components _class name_ **_ASSET.CURRENT_**; this means it is has top
-level class **_ASSET_** and is a current asset, i.e. is liquid or able to be liquid within one year.
-The leaf name must be unique and is the identifying name in later references to the account. The _class name_
-can have more than the minimum **ASSET.CURRENT**
-components; when financial statements are drawn up sub-headings will correspond to the
-final component of the class name; so a good option for the class
-name is **ASSET.CURRENT.BANK**; if there are many accounts
-they could be further sub-classified; by bank for example **ASSET.CURRENT.BANK.CBA**.
-
-All accounts are formed from
-one of five top level classes;
-
-* **EXPENSE** - An expense account
-* **INCOME** - An income account
-* **LIABILITY** - A liability account
-* **ASSET** - An asset account
-* **EQUITY** - An equity account
-
-and these accounts are balanced using the
-accounting equation
+# Processing GST #
+If  GST (or for that matter VAT) need to be accounted for
+a GST field can be appended to the earlier fields. In the case of a share or managed fund
+transaction GST is only applied to the brokerage and so a purchase of 52 units
+in the _CBAPB_ hybrid trust  might look like
 ```
-ASSET  = LIABILITY + INCOME + EXPENSE + EQUITY
+2008 Aug 14,  LIABILITY.CURRENT.CREDITOR,  ASSET.CAPITAL.TRUSTS:CBAPB.ASX,   9884.70,   52,  32.95,  GST,  [B], [H], # CBAPB - Perls IV -  52
 ```
-
-# Comment Records #
-
-As to the journal file itself other information can be provided apart from transactions.
-If a line starts with one or more _#_ characters the whole line is a comment;
+which would apply GST at the rate specified by the variable _GST_Rate_, which is 10% by default.
+For Australian super funds a reduced rate of GST often applies, which is signified by the _PART_GST_ field
 
 ```
-2010 Aug 31,       ESA.INT,        ESAVER,      62.41, # ESaver Interest
-##
-## September
-##
-2010 Sep 01,          CASH,  FARM.EXPENSE,     64.90, # Agency fees
+2008 Sep 25,    CSR.ASX,   ANZ,   1207.05, -500,  32.95,  PART_GST,  [S], [H], # Disposal of 500 units in CSR.ASX
 ```
 
-# State Records #
-
-Transactions and comments are the bulk of a journal file but other types of data are needed to complete a set of
-accounts, these include _state records_ which is the internal format _Minus Plus_ uses to write out its internal state
-in output _state files_; which can be used to record a set of accounts without the need of processing the
-journal files (typically this is quicker). Whilst not designed as a data input format it is useful
-to set certain fixed properties; such as a journal title, the location of documents linked to transactions and so on.
-
-
+A GST refund would look like this, with _TAX.GST_ being a predefined account **LIABILITY.TAX:TAX.GST**
 ```
-## KSH Journal
-##
-## Documents are stored in the following folder - link with [file-name]
-<<, Document_Protocol, file://,>>
-<<, Document_Root, /Users/me/CloudStation/Projects/Accounts/KSH Documents/,>>
-<<, Journal_Title, KSH Pty Ltd,>>
-<<, Journal_Currency, AUD,>>
-<<, Journal_Type, PTY,>>
-##
+2008 Oct 17,   TAX.GST,    CASH,   167.00, # ATO GST Refund
 ```
 
-An important variable is the _Journal Type_, because this greatly effects the tax treatment of the accounts.
-Possible values are
-
-* **PTY**   Private Company
-* **SMSF**  Self Managed Superannuation Fund
-* **TRUST** Trust
-* **IND**   Individual
-
-Documents are useful to record transactions, and a _Minus Plus_ provides shorthands for standardized document
-file names; if these are placed in the folder specified by **Document_Root** a hyperlink using the
-protocol specified by **Document_Protocol** will be appended to the comments on the output
-listing.
-
-Apart from _state_records_ more fine control of how *Minus Plus* operates can be obtained with _control records_. Unlike
-_state_records_ these can either interrogate or modify the accounts or set time varying properties like taxation rates
-and levies. They can also indicate share splits, share merges and asset name changes.
-
-For an  individual tax payer tax rates, levies and offsets are quite complex and can vary from year to year.
-For example here they are for financial year 2018, (i.e 2017-2018) in Australia.
-
+An example of GST being collected (and being levied on the whole amount) is:
 ```
-## An individual
-#
-##
-## Tax Rates (2018)
-## Defined using control records - which set values which can be time variable
-## Tax Bands are defined as (Rate, Threshold) pairs, if a threshold is missing
-## it defaults to zero;  
-##         Tax Bands            1st Band  1st Threshold 2nd Band  2nd Threshold 3rd Band  3rd Threshold  4th Band  4th Threshold 5th Band  5th Threshold
-#_______________________________________________________________________________________________________________________________________________________
-SET_BANDS, Tax_Bands,               0,          0,         0.19,      18200,      0.325,    37000,        0.370,       87000,      0.450,      180000
-SET_BANDS, Low_Income_Offset,       0,          0,         0.19,      18200,      0,        20542.1054,  -0.015,       37000,      0,           66666.6667
-SET_BANDS, Medicare_Levy,           0,          0,         0.10,      21980,      0.02,     27475
+2008 Dec 22,   INCOME.PROPERTY:LAND.RENT,   CASH,   693.50, GST, # Quarterly Rental for Farmland
 ```
 
-# Import Records #
-
-
-It was mentioned that security prices are required to allow market valuations; one
-possible use of control records is to set security prices;
+At the moment the easiest way to check the state of the _TAX.GST_ account is to run
+Minus Plus in account mode; i.e.
 ```
-## Missing Prices
-SET, PRICE, AB_RRF, 1.9344
-SET, PRICE, AB_ILF, 1.0242
+mpx -aTAX.GST Journals/journal_file.jrn 2> /dev/null
 ```
-but whilst this is occasionaly useful this would soon overwhelm the journal file with thousands of lengthy entries. Instead prices
-are best provided using _state record_ format. But this internal format is inconvenient for direct data entry. Therefore
-_Minus Plus_ can import _csv_ data files containing time varying data, (such as security prices).
+which would yield a running total of the _TAX.GST_ account.
 
+# Income Tax #
+
+Paying income tax involves other predefined accounts **LIABILITY.TAX:TAX**, **LIABILITY.TAX:TAX.PAYG** and the
+administrative levy EXPENSE.LEVY:ATO.LEVY_
 
 ```
-## Import Prices
-## The fields
-## These are the those needed for the Price import from the CBA (2019 format)
-<<,  Key_Field, 1, >>
-<<, Value_Field, 5, >>
-
-## The key field is a date
-<<, Key_is_Date, 1,>>
-## The value field is not a date
-<<, Value_is_Date ,  0,>>
-
-# These are price data
-<<,Import_Array_Name , Price ,>>
-
-## The above information states that
-## Price['Field 1'] => 'Field 5'
-## And that 'Field 1' is a date field
-
-## This asset is ASSET.CAPITAL.TRUSTS:AYF.ASX
-<<,Asset_Prefix, ASSET.CAPITAL.TRUSTS,>>
-<<,Asset_Symbol, AYF.ASX,>>
-
-## Provided price data is surrounded by %% symbols
-## Any date format readable by Minus Plus is ok
-## The above fields
-%%
-28/10/2019,6.18,6.2,6.18,6.2,0.02,0.32,11409
-25/10/2019,6.18,6.18,6.18,6.18,0.08,1.31,3419
-%%
+2009 Jan 06,     ESAVER,         TAX,       10152.50,  [Tax Return:], # Income Tax 2008 due
+2009 Jan 06,        TAX,    ATO.LEVY,         150.00,                 # Supervisory Levy
+2009 Jan 06,     ESAVER,    TAX.PAYG,        2700.00,        [PAYG:], # Income Tax Instalment (2008-2009)
+2009 Jan 06,     ESAVER,     TAX.GST,          69.00,                 # GST Paid
 ```
 
-# State Files #
+# Managed Fund Distributions #
 
-Whilst these data can be used directly it is useful to consolidate data
-into state files. Suppose we have a price file in state file format; _latest_prices.data_
-and a journal file _journal.jrn_, and data downloaded from a data source
-like a broker with price data _price_history.csv_ and a suitable header;
-we can run
-```
-mpx -w new_prices.data -v Price price_history.csv latest_prices.data journal.jrn
-```
-which produces a new updated price file _new_prices.data_. Prices which so not
-correpond to active assets within the journal are not saved. The option *-v Price*
-meant only price data was written to the output state file specified by the *-w* flag.
-
-
-If instead of just prices all data were required in the state file then simply
-omit the *-v* flag
-```
-mpx -w new_state.data price_history.csv latest_prices.data journal.jrn
-```
-Now _new_state.data_ contains the entire state file for the journal along with
-price data and is self sufficient. However, unlike the journal files it is
-not easily readable nor editable if changes are desired.
-
-# Types of Accounts #
-
-We noted basic account structure earlier; in order to produce tax and financial
-records accurately some types of account must have certain class names. The important
-class names are
-
-* **ASSET.CURRENT** - a current asset, i.e. a liquid asset or one that will be liquid within twelve months
-* **ASSET.TERM**  - an asset with such a term depost or loan with a fixed term; note that if the term is within twelve months
-_Minus Plus_ will reassign this asset to the _ASSET.CURRENT_ class automatically
-* **ASSET.CAPITAL** - an asset subject to capital gains (and by definition not a current asset). These are unitized assets
-* **ASSET.FIXED** - a depreciating asset - so not subject to capital gains. These are unitized assets.
-
-* **LIABILITY.CURRENT** - a current liability
-* **LIABILITY.TERM** - A liability with a fixed term, such as a loan. Again when within twelve months of maturity this would be reassigned to the _LIABILITY.CURRENT_ class.
-* **LIABILITY.MEMBER** - Accounts used to track the members' interests in a superannuation fund
-* **LIABILITY.MEMBER.STREAM** - A liability supporting a SMSF member's income steam
-
-* **INCOME.CONTRIBUTION** - payments made by SMSF members to the fund
-* **INCOME.EXEMPT** - income exempt of tax
-* **INCOME.DIVIDEND** - A dividend payment; subject to dividend qualification rules
-* **INCOME.DISTRIBUTION** - identifying income as a trust distribution
-* **INCOME.FOREIGN** - foreign sourced income
-
-* **EXPENSE.NON-DEDUCTIBLE** - a non deductible expense
-* **EXPENSE.DIVIDEND** - A dividend paid by a company
-* **EXPENSE.BENEFIT** - A benefit paid by a SMSF to a member
-
-So for example a share holding in a company _BHP_ must commence with the name **ASSET.CAPITAL** and record units bought and sold.
-The rest of the name can be freely chosen; but when financial statements are drawn up the last component of the class name
-will be used as a sub-heading; therefore a descriptive class name could be **ASSET.CAPITAL.SHARES**. This class name should
-then be used for other share holdings if they are to be displayed together in the financial statements. A full name could be
-**ASSET.CAPITAl.SHARES:BHP.ASX** for example.
-
-# Predefined Accounts #
-
-Furthermore some accounts are predefined within _Minus Plus_
-These are
-
-* **EXPENSE.DEPRECIATION:DEPRECIATION** The depreciation account
-* **INCOME.APPRECIATION:APPRECIATION.SOLD** Appreciation on disposal of a depreciating asset
-* **EXPENSE.DEPRECIATION:DEPRECIATION.SOLD** Depreciation on disposal of a depreciating asset
-* **LIABILITY.TAX:DEFERRED.TAX** Deferred tax owed.
-* **LIABILITY.TAX:TAX** Income tax owed.
-* **LIABILITY.TAX:RESIDUAL** An internal account for rounding error accumulation in tax payments.
-(Tax office paperwork is often rounded; _Minus Plus_ does not round.)
-* **LIABILITY.TAX:TAX.GST** An internal account for recording GST owed
-* **LIABILITY.TAX:FRANKING.TAX** Franking tax owed under the imputation system by  company
-* **ASSET.CURRENT.TAX:TAX.WITHOLDING** Withholding tac paid.
-* **ASSET.CURRENT.TAX:TAX.PAYG** Tax installments paid.
-* **INCOME.GAINS.REALIZED:GAINS**       Realized capital gains
-* **EXPENSE.LOSSES.REALIZED:LOSSES**    Realized capital losses
-* **EXPENSE.UNREALIZED:MARKET.CHANGES** Unrealized market changes
-
-
-# The Special Class #
-
-For tax offsets (such as franking), taxable gains and to make balancing adjustments with
-regard to future liabilities and assets _Minus Plus_ maintains a _SPECIAL_ account class.
-Within this class are several predefined accounts;
-
-* **SPECIAL.OFFSET.NO_CARRY:NO_CARRY.OFFSETS** - Tax offsets which cannot be carried forward to later years
-* **SPECIAL.OFFSET.CARRY:CARRY.OFFSETS** - Tax offset which can be carried forward to later years
-* **SPECIAL.OFFSET.REFUNDABLE:REFUNDABLE.OFFSETS** Tax offsets which are refundable
-* **SPECIAL.FRANKING:FRANKING** The Franking account balance
-* **SPECIAL.FRANKING:FRANKING.PAID** Franking sub-account showing disbursed credits
-* **SPECIAL.FRANKING:FRANKING.STAMPED** Franking sub-account showing net tax paid
-* **SPECIAL.FRANKING.OFFSET:FRANKING.DEFICIT** The franking deficit account
-* **SPECIAL.TAX:LIC.CREDITS** LIC Deduction account
-* **SPECIAL.ACCOUNT:NULL** A null account which does not take part in any balancing
-
-These accounts should typically not be used in a transaction file; although it is necesary
-to explicitly set the various tax offsets explicitly occasionally. For example
-```
-2018 Jun 30, REFUNDABLE.OFFSETS, NULL,  400.00, # Set the value of refundable offsets to $400
-```
-Offsets are a tax credit; they should be inserted in the credit account field.
-
-
-# Linked Accounts #
-
-From the above example if a dividend is to be received from a company the account describing
-it must begin with class **INCOME.DIVIDEND**. Furthermore it needs to be linked to its underlying
-asset so that dividend qualification for can be carried out correctly. So if we have
-company account **ASSET.CAPITAL.SHARES:BHP.ASX** then a dividend paid out by the company should
-be credited to account **INCOME.DIVIDEND:DIV.BHP.ASX** (although their could be extra name
-components at the end of the class name.) Thus
+Distributions from managed funds are taxed on an accrual rather than a cash basis. To deal with this
+record distributions as being paid from a current **ASSET** account **ASSET.CURRENT.ACCRUED** (in fact
+the final name component _ACCRUED_ is not required, but if some distinctive final name is not used the end of financial year accounts will not present these entries under a separate sub–heading.)
 
 ```
-## DATE                             CREDIT ACCOUNT               DEBIT ACCOUNT      AMOUNT        FRANKING CREDIT EX-DIVIDEND DATE   STATEMENT   COMMENTS
+2009 Jan 07, ASSET.CURRENT.ACCRUED:UBS_AUS.DUE,    CASH,  707.55,             [D], # UBS Australian Bonds Distribution
+2009 Jan 14,     ASSET.CURRENT.ACCRUED:AYT.DUE,    CASH,  825.00,             [D], # Asset Backed Yield Trust (AYT) Distribution
+```
+
+The at the end of the financial year the distributions paid can be recorded once the annual tax statements
+are received; the distribution may include franking credits too.
+
+```
+2009 Jun 30,     INCOME.DISTRIBUTION:AYF.NPPI,  AYF.DUE,   934.59,            [T], # NPPI
+2009 Jun 30, INCOME.DISTRIBUTION:DIST.AYF.ASX,  AYF.DUE,   500.46,   214.48,  [T], # AYF Annual Distribution
+```
+
+Allowed fund expenses can be attributed to an expense account
+```
+2009 Jun 30,     AYF.DUE,   EXPENSE.DISTRIBUTION:EXP.AYF,  185.06,                 # AYF Annual Tax Statement
+```
+
+Deferred income (which decreases the cost basis)
+can be paid as capital return from the asset capital account itself;
+```
+2009 Jun 30,                          AYF.ASX,    AYF.DUE,   580.51,           [T], # AYF Annual Distribution capital return
+2009 Jun 30, INCOME.DISTRIBUTION:DIST.AYT.ASX,    AYT.DUE,  1815.93,           [T], # Annual Dist
+```
+
+Other possible transactions related to end of financial year statements include net
+capital gains recorded in an annual tax statement from account **ASSET.CAPITAL.TRUSTS:LEAF.NAME**
+are recorded to **INCOME.GAINS.NET:GAINS.LEAF.NAME**
+The _GAINS.LEAF.NAME_ is a linked account; and sums processed here will be handled
+to produce the appropriate taxable gains in the end of financial year statement; the gains reported
+should be the actual net gains recorded as being paid; not the grossed up gains. The accounts
+will take care of any discounting or offsetting against available capital losses automatically.
+
+```
+2009 Jun 30,  INCOME.GAINS.NET:GAINS.CPA.ASX,   CPA.DUE,      28.97,           [T], # CPA Net capital gain paid out in cash
+```
+
+Sometimes the reported taxable distribution is greater than the cash paid; here the distribution
+is recorded as being paid to the capital asset, increasing the cost basis
+```
+2009 Jun 30,  DIST.HHY.ASX,                     HHY.ASX,     594.00,           [T], # HHY Annual Statement
+```
+
+Foreign sourced income can be handled with special class **INCOME.FOREIGN**. An optional field here after
+the amount would indicate foreign tax offsets rather than franking credits
+```
+# DATE          CREDIT ACCOUNT            DEBIT ACCOUNT      AMOUNT  FOREIGN OFFSET DOCUMENTS   COMMENTS
+#____________________________________________________________________________________________________________________________________________
+2009 Jun 30, INCOME.FOREIGN:FOR.UBS_SHARE, UBS_SHARE.DUE,    204.56,      48.33,       [T],     # Annual Statement
+```
+
+Yet another possibility is for exempt income which is not subject to taxes at all;
+this can be classified as being paid to an account in class **INCOME.EXEMPT**,
+the leaf name is not linked (so any unique leaf name could be used)
+```
+2009 Jun 30,   INCOME.EXEMPT:EXEMPT.LLC.ASX,      LLC.DUE,          53.97,     [T], # LLC Non Assessable, no impact on cost base
+```
+
+
+# Dividend Reinvestment #
+
+Dividend reinvestment is easily handled by including the UNITS after the amount but before
+any franking credits etc
+
+```
+# DATE        CREDIT ACCOUNT  DEBIT ACCOUNT   AMOUNT   UNITS   FRANKING CREDIT EX-DIVIDEND  DOCUMENTS   COMMENTS
+#____________________________________________________________________________________________________________________________________________
+2010 May 31,   DIV.WHF.ASX,     WHF.ASX,      59.50,     20,        25.50,     2010 May 11  [D], [H],   # WHF DRP 20
+```
+
+For individuals and super funds listed investment companies can distribute a Listed Investment Company
+tax deduction ("LIC Deduction"). These can be recorded as yet another optional field
+after the franking credit. In this case if there is no franking credit a zero
+value should be given rather than simply omitting it, (otherwise the LIC deduction
+will be mistaken for a franking credit) - this is getting almost as complex as it gets
+
+```
+# DATE       CREDIT ACCOUNT DEBIT ACCOUNT AMOUNT   UNITS  FRANKING CREDIT LIC DEDUCTION  DOCUMENTS  COMMENTS
+#____________________________________________________________________________________________________________________________________________
+2013 Aug 27,  DIV.AMH.ASX,     AMH.ASX,  400.00,   459.000,    171.43,       357.14      [D],  [H], # AMH 2013 Dividends
+```
+
+# Cost Elements #
+
+_Minus Plus_ uses the concept of a  [cost element](https://www.ato.gov.au/General/Capital-gains-tax/Working-out-your-capital-gain-or-loss/Cost-base/Elements-of-the-cost-base-and-reduced-cost-base/) in
+keeping track of an asset's account balance. Whenever a unitized asset is bought the cost is recorded as being in the _first cost element I_. Any other cost adjustment, (eg brokerage, a
+capital return), would by default be applied to the _second cost element II_. However this behaviour can be modified by specifying the cost element explicitly;
+
+```
+## DATE                     CREDIT ACCOUNT                DEBIT ACCOUNT      AMOUNT    COST ELEMENT      EFFECTIVE DATE    COMMENTS
 ##___________________________________________________________________________________________________________________________________________________________________________________________________
-2008 Mar 18,          INCOME.DIVIDEND:DIV.BHP.ASX,                    CASH,         663.02,         284.15,          2008 Feb 25,       [D],     # BHP 356th Dividend
+2008 Jun 26,                     CASH,                      FARM.990,      436401.85,       I,            2008 May 05,     # Farm Final Installment
+2008 Jun 26,                     CASH,                      FARM.990,           5.00,       I,            2008 May 05,     # Bank Charges for Bank Cheque
+```
+in this case the adjustments are made to cost element _I_, the purchase cost, directly. Altogether there are five cost elements which make up the
+[cost base](https://www.ato.gov.au/forms/guide-to-capital-gains-tax-2017/?anchor=What_is_cost_base#What_is_cost_base) of a capital gains tax liable asset, **ASSET.CAPITAL**. These are:
+
+<ol type="upper-roman">
+  <li>Money paid or property given for the CGT asset</li>
+  <li>Incidental costs of acquiring the CGT asset or that relate to the CGT event</li>
+  <li>Costs of owning the CGT asset</li>
+  <li>Capital costs to increase or preserve the value of your asset or to install or move it</li>
+  <li>Capital costs of preserving or defending your title or rights to your CGT asset</li>
+</ol>   
+
+_Minus Plus_ uses the Roman Numerals _I_, _II_, _III_, _IV_ or _V_ to indentify these.
+
+Thus
+
+```
+2018 May 31, CASH, ASSET.CAPITAL.SHARES:ABC, 100.0, 100, # Pay $100 for 100 units of ABC, uses the first cost element I
+2018 May 31, CASH,                      ABC,  10.0, II, # Pay $100 into the second cost element II - eg for brokerage, no units
+
+## More arbitrary examples
+2018 Jun 01, CASH, ASSET.CAPITAL:SOMETHING, 5000.0,  1, # Pay $5000 to the first cost element I - one unit bought
+2018 Jun 02, CASH,               SOMETHING,  100.0, IV, # Pay $100 into the fourth cost element IV - no units bought or sold
+2018 Jun 03, CASH,               SOMETHING,  100.0,  V, # Pay $100 into the fifth cost element V - no units bought or sold
+```
+So purchase costs would be cost element _I_, brokerage costs cost element _II_, fees paid to obtain a valuation cost element _III_, and so on.
+
+# Cost Bases #
+
+Cost elements are not the only complication, since each asset also has both a [cost base](https://www.ato.gov.au/forms/guide-to-capital-gains-tax-2017/?anchor=What_is_cost_base#What_is_cost_base),
+generally the cost of purchasing an asset, and a  [reduced cost base](https://www.ato.gov.au/general/capital-gains-tax/working-out-your-capital-gain-or-loss/cost-base/elements-of-the-cost-base-and-reduced-cost-base/). These cost bases are typically identical, but they can diverge in certain circumstances. An example is the payment of _tax-free_ distributions as a [trust non-assessable payment](https://www.ato.gov.au/general/capital-gains-tax/shares,-units-and-similar-investments/non-assessable-payments-in-relation-to-shares-and-units/trust-non-assessable-payments-(cgt-event-e4)/);
+
+A tax-free payment reduces only the _reduced cost base_, this is accomplished by bracketing the cost element symbol,
+here the second cost element _II_, which notes that the _$1000_ cost base reduction is a tax adjustment.
+```
+## Non-assessable payments
+2013 Jun 30,  ASSET.CAPITAL.TRUST:SOME.TRUST, SOME.DUE,  1000.00,       # A tax-deferred payment from SOME.TRUST, reduces both cost bases
+2013 Jun 30, INCOME.EXEMPT:EXEMPT.SOME.TRUST, SOME.DUE,  1000.00,       # A tax-exempt or CGT-concession payment from SOME.TRUST, does not change either cost base
+2013 Jun 30,  ASSET.CAPITAL.TRUST:SOME.TRUST, SOME.DUE,  1000.00, (II), # A tax-free payment from SOME.TRUST, changes reduced cost base only
+
+## Assessable payments
+2013 Jun 30, INCOME.DISTRIBUTION:DIST.SOME.TRUST, SOME.DUE, 1000.00, 100.00,   # An assessable distribution - with franking credits of $100
+2013 Jun 30,       INCOME.FOREIGN:FOR.SOME.TRUST, SOME.DUE, 1000.00,  50.00,   # An assessable foreign sourced distribution - with foreign tax credits of $50
+```
+
+# Depreciation #
+
+Another major issue is depreciation. This can be processed by using assets of class **ASSET.FIXED**
+which are (like capital assets) unitised but (unlike capital gains) not subject to capital
+gains and losses. Instead they can be depreciated over a period of time.
+
+```
+#   DATE    CREDIT ACCOUNT      DEBIT ACCOUNT         AMOUNT   UNITS  LIFETIME METHOD COMMENTS
+#____________________________________________________________________________________________________________________________________________
+2012 Dec 19,    ESAVER,    ASSET.FIXED:FARM.FENCES,   1132.56,    1,    30,     DV,     # Farm fencing
+2012 Dec 19,    FARM.FENCES,       TAX.GST,            102.96,    I,                    # GST adjustment to Cost Element I
+```
+
+GST cannot be applied directly to this transaction because normally GST is applied as a _cost element II_ adjustment;
+in this case of a fixed depreciating asset it needs to be applied to  the purchase cost in _cost element I_ directly;
+which it is simple to do by using one extra transaction. (Note that
+no parcel date needs to be specified if the adjustment is made on the same day as the original transaction.)
+
+
+The above asset will be depreciated using the diminishing value (DV) method with an effective life of
+thirty years; the cost includes GST which will be allowed for in the process. Depreciation is
+automatically carried at the end of the financial year.
+Extra expenditure on the asset will be applied to the second element cost, the lifetime and
+method will stay the same.
+
+```
+#   DATE    CREDIT ACCOUNT      DEBIT ACCOUNT   AMOUNT   COMMENTS
+#____________________________________________________________________________________________________________________________________________
+2013 Apr 15,      CASH,          FARM.FENCES,   7115.44, # Farm Fencing (Replacement of old fences)
+```
+
+It is debatable whether a fencing project should be accounted for as a single initial cost followed by extra costs incurred
+later as second element costs or rather as several separate assets purchased on separate dates, if each involved the
+construction of a separate stretch of fence; (versus different types of cost coming due at different times, like fence posts
+first, followed by labour, followed by more materials etc). In the case of several self-contained periods of fence making then each extra
+batch could be treated as a different unit;
+
+```
+#   DATE    CREDIT ACCOUNT      DEBIT ACCOUNT   AMOUNT   UNITS  COMMENTS
+#____________________________________________________________________________________________________________________________________________
+2013 Apr 15,      CASH,          FARM.FENCES,   7115.44,   1,   # Farm Fencing (Replacement of old fences)
+```
+Since lifetime and the method are already defined they do not need to be included here for this extra unit.
+
+
+
+Prime cost, PC, (or straight line) depreciation can also be used
+```
+#   DATE    CREDIT ACCOUNT      DEBIT ACCOUNT          AMOUNT   UNITS  LIFETIME METHOD  COMMENTS
+#____________________________________________________________________________________________________________________________________________
+2013 Oct 15,     CASH,    ASSET.FIXED:FARM.ENERGIZER,  1316.12,     1,    2.5,    PC,   # Portable solar powered fence energizer
+```
+
+Depreciation can be inserted manually into the accounts (if computed using an external application)
+The amount is paid to the predefined debit account **EXPENSE.DEPRECIATION:DEPRECIATION**
+```
+#   DATE      CREDIT ACCOUNT   DEBIT ACCOUNT     AMOUNT   COST ELEMENT    COMMENTS
+#____________________________________________________________________________________________________________________________________________
+2013 Jun 30,  FARM.FENCES,    DEPRECIATION,     143.12,      (I),        # Manual Farm fences depreciation for FY2013
+```
+
+
+Depreciation is not a standard expense in that it incurs a tax adjustment;
+as in the case of a tax-free distribution from a trust the
+reduced cost base of the asset decreases, but the cost base stays the same. In both
+cases an immediate tax benefit has occurred; to tax was payable on the tax-free
+payment and tax can be reclaimed on the depreciation expense.
+
+
+Depreciation can thus be entered manually by using the cost element (I).
+Alternatively the special symbol (D) can be used which triggers automatic
+depreciation at the date requested; e.g.
+```
+2013 Jan 01,  FARM.FENCES,    DEPRECIATION,     0,      (D),        # Automatic depreciation at an arbitrary date
+```
+
+The amount will be ignored and the internally computed value used; therefore
+and amount of zero can be used. However it is not necessary to include
+depreciation in the journal files at all; if assets are declared as depreciating
+assets they will be depreciated automatically at the end of  the financial year
+and appropriate entries will be added to the financial statements.
+
+
+
+
+```
+Depreciation Schedule for the Period [2012 Jul 01, 2013 Jul 01]
+
+          Asset      Method  Parcel      From          To           Opening        Closing       Second Element  Adjusted    Depreciation
+     ____________________________________________________________________________________________________________________________________
+                                 0  [2012 Dec 19, 2013 Jul 01]      1,029.60         993.21           0.00         993.21          36.39
+                                 1  [2013 Apr 16, 2013 Jul 01]      6,468.58       6,379.38           0.00       6,379.38          89.20
+                                 2  [2013 May 12, 2013 Jul 01]        873.76         865.86           0.00         865.86           7.90
+                                 3  [2013 Jun 23, 2013 Jul 01]      2,035.72       2,032.93           0.00       2,032.93           2.79
+                                 4  [2013 Jun 26, 2013 Jul 01]      8,327.10       8,320.26           0.00       8,320.26           6.84
+    FARM.FENCES  Dim. Value         [2012 Dec 19, 2013 Jul 01]     18,734.76      18,591.64           0.00      18,591.64         143.12
+     ____________________________________________________________________________________________________________________________________
+    Period Depreciation                                                                                                           143.12
+```
+
+No second element costs were incurred because each cost corresponded to a new section of fencing rather than modifications or
+adjustments to earlier work. This could have equally been accounted for as five different assets with different names, but this
+approach is more elegant. If the stages of the project had (for some reason) different lifetimes or were depreciated in a different
+way (eg prime cost rather than diminishing value) then it would be necessary to use separate accounts for those that differed.
+0
+
+In Australia depreciating items can be pooled if they are of low value; in this case each member of the
+pool is a separate parcel (so each represents at least one unit). The method name is POOL and the effective
+lifetime is always 5.3333 years in Australia. (A lifetime of _l_ years means that in one year _1/l_ of
+the balance of the value can be depreciated, or for 5.3333 years _18.75%_.)
+
+To allow the components of the pool to be identified in the financial statements it is convenient
+to give each parcel a label, which would always be the last optional field before
+documents and comments, and is signified by being surrounded by double quotes
+```
+#   DATE    CREDIT ACCOUNT    DEBIT ACCOUNT     AMOUNT   UNITS  LIFETIME METHOD  LABEL            DOCUMENTS         COMMENTS
+#__________________________________________________________________________________________________________________________________________
+2017 Jul 01,  PURCHASES, ASSET.FIXED:KSH.POOL,   127.20,  1,   5.3333,    POOL, "Iron",                            # Iron for West Row
+2017 Jul 01,  PURCHASES,             KSH.POOL,   493.40,  1,                    "Coffee Table",  [Furniture],      # Coffee Table
+2017 Jul 01,  PURCHASES,             KSH.POOL,   470.25,  1,                    "Easy Chair",    [Bed plus Chair], # Dixie Chair
+2018 Jan 24,  PURCHASES,             KSH.POOL,   160.00,  4,                    "Outdoor Chairs",                  # West Row Outdoor Chairs
+```
+
+# Disposing of Assets #
+
+The labels are required to uniquely identify units in fixed assets because each separate purchase always maintains its own identity; in the
+above example three separate parcels are purchased on 2017 July 01, so it is impossible to identify them by purchase date should
+they be disposed of or undergo other accounting adjustments. For other unitized assets such as shares parcels are aggregated should
+there be more than purchase on a single day unless they are given distinguishing labels;
+
+For example
+```
+
+# DATE       CREDIT ACCOUNT DEBIT ACCOUNT   AMOUNT     UNITS   DOCUMENTS   COMMENTS
+#_____________________________________________________________________________________________________________
+2011 Feb 17,     ESAVER,      WAA.ASX,     10700.00,   10000,  [B], [H],   # Buy 10000 WAA
+2011 Feb 17,     ESAVER,      WAA.ASX,      2120.00,    2000,  [B], [H],   # Buy  2000 WAA
+2011 Feb 17,     ESAVER,      WAA.ASX,       690.12,     648,  [B], [H],   # Buy   648 WAA
+```
+
+Would produce a single parcel of 12648 shares with an averaged price per share of $1.06816
+But if the parcels were labelled three separate parcels will be saved with average prices of $1.07, $1.06 and $1.065 respectively.
+```
+
+# DATE       CREDIT ACCOUNT DEBIT ACCOUNT   AMOUNT     UNITS     LABEL     DOCUMENTS   COMMENTS
+#_____________________________________________________________________________________________________________
+2011 Feb 17,  ESAVER,         WAA.ASX,     10700.00,   10000,   "First",   [B], [H],  # Buy 10000 WAA
+2011 Feb 17,  ESAVER,         WAA.ASX,      2120.00,    2000,   "Second",  [B], [H],  # Buy  2000 WAA
+2011 Feb 17,  ESAVER,         WAA.ASX,       690.12,     648,   "Third",   [B], [H],  # Buy   648 WAA
+```
+
+
+Normally assets are disposed off in a first-in-first-out (FIFO) way; but this can be overridden using either the parcel purchase date or (when available) the parcel label;
+a label needs only to be unique to each asset.
+Thus a later sale could be
+```
+
+# DATE       CREDIT ACCOUNT DEBIT ACCOUNT   AMOUNT     UNITS  BROKERAGE  PURCHASE DATE   GST-FLAG  COMMENTS
+#_____________________________________________________________________________________________________________
+2013 Feb 19,  WAA.ASX,          ANZ,       4277.84,    -3648,   8.56,     2011 Feb 17,     GST,    # Disposal of 3648 units of WAA.ASX purchased on 2011 Feb 17
+```
+
+This would dispose of units purchased on 2011 Feb 17 in FIFO order; which would have the effect as
+One small change is that the label is always the last option before any document links or comments
+so  the label occurs after the GST-FLAG whereas a purchase date occurs before any flags or labels;
+
+```
+# DATE       CREDIT ACCOUNT DEBIT ACCOUNT   AMOUNT     UNITS  BROKERAGE  GST-FLAG    LABEL      COMMENTS
+#_____________________________________________________________________________________________________________
+2013 Feb 19,  WAA.ASX,          ANZ,       4277.84,    -3648,    8.56,     GST,      "First",   # Disposal of 3648 units of WAA.ASX from parcel "First" 2011 Feb 17
+```
+
+But a different result to
+```
+# DATE       CREDIT ACCOUNT DEBIT ACCOUNT   AMOUNT     UNITS  BROKERAGE  GST-FLAG    LABEL     COMMENTS
+#_____________________________________________________________________________________________________________
+2013 Feb 19,  WAA.ASX,         ANZ,         759.88,     -648,    1.52,     GST,     "Third",   # Disposal of  648 units of WAA.ASX from parcel "Third" 2011 Feb 17
+2013 Feb 19,  WAA.ASX,         ANZ,        2345.31,    -2000,    4.69,     GST,     "Second",  # Disposal of 2000 units of WAA.ASX from parcel "Second" 2011 Feb 17
+2013 Feb 19,  WAA.ASX,         ANZ,        1172.65,    -1000,    2.35,     GST,     "First",   # Disposal of 1000 units of WAA.ASX purchased on 2011 Feb 17
+```
+
+# Company Buy-Backs and Deemed Income #
+
+Company buy-backs are another particular case with the accounting complication of a deemed value, for example the BHP Buyback of 2011 Apr 11 had
+A deemed capital value of $49.88 per share with a total payment of $40.85 per share, so a deemed component of $9.03 : this can be dealt with
+by employing a non-deductible expense to deduct the deemed component from the total income; eg
+According to statement deemed tax value was $9.31 per share so $9.03 per share was not included in payment - deemed payment is a non deductible expense
+```
+
+# DATE        CREDIT ACCOUNT             DEBIT ACCOUNT         AMOUNT     UNITS   FRANKING CREDIT EX-DIVIDEND  DOCUMENTS            COMMENTS
+#______________________________________________________________________________________________________________________________________________
+2011 Apr 18,        BHP.ASX,                     DISPOSALS,   1554.77,  -167.000,                             [H],                  # Disposal of 167 units in BHP - deemed component $9.31
+2011 Apr 18,      DISPOSALS, EXPENSE.NON-DEDUCTIBLE:DEEMED,   1508.01,                                                              # Non deductible expense - ($9.03 per share)
+2011 Apr 18,      DISPOSALS,                          CASH,     46.76,                                        [BHP Share Buyback:], # BHP Capital payment (BHP Buyback) - $0.28 per share
+2011 Apr 18,    DIV.BHP.ASX,                          CASH,   6775.19,                2903.65,   2011 Feb 25, [BHP Share Buyback:], # BHP Buyback Dividend
+```
+
+# Company Share Splits, Merges and Code Changes #
+
+Control records can handle share splits and merges; for example
+```
+2017 Mar 17, [TFC Code Change]
+CHANGE, TFC.ASX, ASSET.CAPITAL.SHARES
+```
+produces the code change
+```
+##
+## Change TFC.ASX => QIN.ASX by factor    1.00
+##   Date => 2017 Mar 17
+##   TFC.ASX Cost            =>  28,718.09
+##   TFC.ASX Units           =>  17000.000
+##   TFC.ASX Qualified Units =>  17000.000
+##   After Change
+##   QIN.ASX Cost            =>  28,718.09
+##   QIN.ASX Units           =>  17000.000
+##   QIN.ASX Qualified Units =>  17000.000
 ##
 ```
-
-Linked accounts to
-* **ASSET.CAPITAL:LEAF.NAME**
-
-are
-
-* **INCOME.DISTRIBUTION** _DIST.LEAF.NAME_
-* **INCOME.DISTRIBUTION** _DIST.LEAF.NAME_
-* **INCOME.FOREIGN**      _FOR.LEAF.NAME_
-* **INCOME.GAINS.NET**    _GAINS.LEAF.NAME_
-
-The last _GAINS_ linkage is used explicitly only for distributed net capital gains from a managed fund or trust.
-
-# Putting it Together #
-
-A few more details are needed before we can generate the first set of accounts. _Minus Plus_ will concatenate
-any _state_ or _journal_ files to produce the accounts. These files should not overlap, that is try and
-process the same transaction twice; and _state_ files cannot occur after _journal_ files because a _state_
-file is always a complete record of the accounts up to when it was written. If no _state_ file is present the first
-journal file must include, before any transactions are processed, the _control_record_ and an indication of the
-initial financial year
-
+whilst a share split
 ```
-## Set the financial year to that ending in 2008 and start processing the transactions
-
-SET_FINANCIAL_YEAR, 2008
-START_JOURNAL
+## Note the name change with the split; MLT.AX => MLT.ASX
+2013 Oct 22, [MLT Split]
+SPLIT, MLT.AX, ASSET.CAPITAL.SHARES:MLT.ASX
 ```
-
-The _example.jrn_ file gives a short example of a journal file; it begins like this:
-
+also requires a leaf name change and produces
 ```
-2008 Jan 21, INCOME.CONTRIBUTION.TAXABLE:WILKINS.CON,  ASSET.CURRENT.BANK:CASH,          10.00,               # Contribution
-2008 Feb 08,                                    CASH,  EXPENSE.GENERAL:BANK.FEES,        10.00,               # Bank Fees
-2008 Feb 20,                             WILKINS.CON,  ASSET.CURRENT.BANK:ANZ,           55.50,               # Contribution
-2008 Feb 20,   INCOME.CONTRIBUTION.TAX-FREE:EMMA.NON,  ANZ,                           80320.44,               # Contribution
-2008 Feb 20,                                     ANZ,  ASSET.CAPITAL.SHARES:BHP.ASX,  80370.44,  2076, 50.00, # BHP Shares Initial Investment
+##
+## Split  MLT.AX => MLT.ASX by factor    5.00
+##   Date => 2013 Oct 22
+##   MLT.AX Cost            =>  47,823.15
+##   MLT.AX Units           =>   2877.000
+##   MLT.AX Qualified Units =>   2093.000
+##   After Split
+##   MLT.ASX Cost            =>  47,823.15
+##   MLT.ASX Units           =>  14385.000
+##   MLT.ASX Qualified Units =>  10465.000
+##
 ```
+As with any _control record_ the date is that carried from the previous transaction.
+At the end of the financial year the old asset name will be shown as disposed
+with zero gains; the new asset will be an accurate copy albeit with a possibly
+changed number of units.
 
-The entries are lengthy because at the beginning almost every account is new. Later things become more concise;
+
+The *MERGE* and *SPLIT* actions are reciprocals; so
 ```
-2008 May 21,                       CASH,  ESAVER,     190.00,   # Transfer to ESAVER
-2008 May 31,                    ESA.INT,  ESAVER,    1557.40,   # Interest (ESaver)
-2008 Jun 06,                  EMMA.WORK,   CASH,    14022.36,   # Employer Contribution
-2008 Jun 07,                       CASH,  ESAVER,   14023.00,   # Transfer to ESAVER
-2008 Jun 12, INCOME.INTEREST:TERM00.INT,  ESAVER,    1314.47,   # Interest (CUA Term Deposit)
-2008 Jun 12,                 TERM00.CUA,  ESAVER,   70000.00,   # Close term deposit
+MERGE, ABC.AX, ASSET.CAPITAL.SHARES:ABC.ASX, 10.0
+```
+is identical to
+```
+SPLIT, ABC.AX, ASSET.CAPITAL.SHARES:ABC.ASX, 0.10
+```
+Similarly *CHANGE* is the same as
+```
+## A Code Change
+SPLIT, ABC.AX, ASSET.CAPITAL.SHARES:ABC.ASX, 1.0
 ```
 
-The _example.jrn_ journal file along with the example header *_example_header.jrn* and the example data file _latest_data.mpxd_
-can be used to produce some simple accounts.
-With the appropriate entries commented out in the header we obtain we can run _Minus Plus_ using the _mpx_ on  the command line.
-The simplest option using all files is
-```
-mpx Import/latest_data.mpxd Journals/*.jrn
-```
-which will write the transaction list to the standard output, and financial statements and any errors or logging information
-to the standard output. We can therefore catch these streams in output files if we wish
-```
-mpx Import/latest_data.mpxd Journals/*.jrn 2> reports.txt > listing.txt
-
-```
-Financial reports go the _reports.txt_ and the transactions to _listing.txt_
-
-Control can be held over which financial reports are produced; they are made at the end of each financial year and the
-flags
-* **mpx -A** All Reports
-* **mpx -B** Statement of financial position (Balance Sheet)
-* **mpx -C** Capital Gains Report  
-* **mpx -D** Depreciation Report  
-* **mpx -I** Imputation (Franking Credits) Report
-* **mpx -M** Market Gains (and Deferred Gains) Report
-* **mpx -O** Operating Statement (Profit and Loss)
-* **mpx -Q** Dividend Qualification Report
-* **mpx -T** Statement of Taxable Position
-* **mpx -Z** No Reports
-
-Furthermore extra detail can be obtained in many cases by using the _mpx -x_ flag;
-this _mpx -xBMOT_ would yield four reports, with extra detail where possible.
-
-
-## Some Example Reports
-
-The provided example is quite simple; here are some more complex reports
-
-**A Dividend Qualification Report** showing one non fully qualified payment
-```
-Dividends
-      Asset   Ex-Div Date Eligible Units   Payment Date      Qualified    % Qualified       Payment
-     _______________________________________________________________________________________________
-     WLE.ASX  2018 Apr 12    31667.000      2018 Apr 27      31667.000       100.00          791.68
-     WLE.ASX  2017 Nov 23    31667.000      2017 Dec 06      31667.000       100.00          633.34
-   WHFPB.ASX  2018 May 23      191.000      2018 Jun 12        191.000       100.00          668.50
-   WHFPB.ASX  2017 Nov 24      191.000      2017 Dec 12        191.000       100.00          668.50
-     WHF.ASX  2018 May 23     6710.000      2018 Jun 12       6710.000       100.00          603.90
-     WHF.ASX  2017 Nov 24     6710.000      2017 Dec 12       6710.000       100.00          587.12
-     WAA.ASX  2018 Apr 12    58500.000      2018 Apr 27      58500.000       100.00        1,667.25
-     WAA.ASX  2017 Oct 17    42500.000      2017 Oct 27      42500.000       100.00        1,168.75
-     TLS.ASX  2018 Feb 28     8000.000      2018 Mar 29       8000.000       100.00          880.00
-     TGG.ASX  2017 Sep 07    40000.000      2017 Sep 22      40000.000       100.00        1,800.00
-     MQG.ASX  2017 Nov 07      154.000      2017 Dec 13        154.000       100.00          315.70
-     MQG.ASX  2017 May 16      154.000      2017 Jul 03        154.000       100.00          431.20
-     MLT.ASX  2018 Feb 14    14121.000      2018 Mar 01      14121.000       100.00        1,242.65
-     MLT.ASX  2017 Aug 10    10700.000      2017 Sep 05      10700.000       100.00        1,070.00
-     FSI.ASX  2018 Feb 26    28000.000      2018 Mar 13      28000.000       100.00        1,050.00
-     FSI.ASX  2017 Aug 17    28000.000      2017 Sep 13      28000.000       100.00        1,050.00
-     DUI.ASX  2018 Feb 22    17828.000      2018 Mar 14      17828.000       100.00        1,158.82
-     DUI.ASX  2017 Aug 30    14600.000      2017 Sep 22      14600.000       100.00        1,168.00
-     CIN.ASX  2018 Feb 28     2000.000      2018 Mar 20       2000.000       100.00        1,020.00
-     CIN.ASX  2017 Aug 31     2000.000      2017 Sep 25       2000.000       100.00        1,360.00
-     CDM.ASX  2018 Apr 09    85158.000      2018 Apr 23      85158.000       100.00        3,406.32
-     CDM.ASX  2017 Sep 08    40244.000      2017 Sep 18      40244.000       100.00        1,609.76
-     CBA.ASX  2018 Feb 14      605.000      2018 Mar 28        605.000       100.00        1,210.00
-     CAM.ASX  2018 Apr 03    70000.000      2018 Apr 27      70000.000       100.00          875.00
-     CAM.ASX  2018 Jan 03    70000.000      2018 Jan 25      70000.000       100.00          875.00
-     CAM.ASX  2017 Oct 03    50000.000      2017 Oct 27      50000.000       100.00          625.00
-     CAM.ASX  2017 Jul 06    50000.000      2017 Jul 28      50000.000       100.00          625.00
-     BST.ASX  2018 Mar 08    57673.000      2018 Mar 23      57673.000       100.00          720.91
-     BST.ASX  2017 Sep 05    87673.000      2017 Sep 23      77673.000        88.59        1,315.10
-     BHP.ASX  2018 Mar 08     4700.000      2018 Mar 27       4700.000       100.00        3,317.51
-     BHP.ASX  2017 Sep 07     4700.000      2017 Sep 26       4700.000       100.00        2,488.61
-     AUI.ASX  2018 Feb 22     7844.000      2018 Mar 14       7844.000       100.00        1,255.04
-     AUI.ASX  2017 Aug 30     3450.000      2017 Sep 23       3450.000       100.00          638.25
-     ARG.ASX  2018 Feb 16     5650.000      2018 Mar 09       5650.000       100.00          875.75
-     ARG.ASX  2017 Aug 25     5650.000      2017 Sep 15       5650.000       100.00          904.00
-     AMH.ASX  2017 Aug 07    47500.000      2017 Aug 24      47500.000       100.00        1,662.50
-     ALI.ASX  2018 Mar 02    22632.000      2018 Mar 23      22632.000       100.00          282.90
-     ALI.ASX  2017 Sep 08    22632.000      2017 Sep 29      22632.000       100.00          565.80
-     AFI.ASX  2018 Feb 08    11533.000      2018 Feb 23      11533.000       100.00        1,153.30
-     AFI.ASX  2017 Aug 08     4400.000      2017 Aug 30       4400.000       100.00          616.00
-     _______________________________________________________________________________________________
-     Qualified Dividends     44,207.16                                        99.97       44,357.19
-```
-
-**A detailed capital gains report** Gains and losses are classified as _LONG_ (made on assets held more
-than the _CGT_Threshold_, normally one year) and _SHORT_, (made on assets held less than this period).
-Taxable gains and losses are adjusted for capital returns, deferred gains etc.
-
-```
-No Name Pty Ltd
-Capital Gains Report for Period Ending 2019 Jun 30
-        ____________________________________________
-	   Accounting Capital Gains =>     20,083.16
-	  Accounting Capital Losses =>      8,552.52
-        ____________________________________________
-	      Net Accounting Gains  =>     11,530.64
-
-	Adjusted Gains
-
-	        Long Adjusted Gains =>     18,970.10
-	       Short Adjusted Gains =>      1,113.06
-
-	       Long Adjusted Losses =>      4,867.47
-	      Short Adjusted Losses =>      3,685.05
-
-
-	Capital Gains Before Application of Losses or Discounts
-
-	        Total Capital Gains =>     20,083.16
-        ____________________________________________
-
-After Application of Long Losses
-	                 Long Gains =>     14,102.63
-	                Long Losses =>          0.00
-        ____________________________________________
-
-After Application of Short Losses
-	                Short Gains =>          0.00
-	               Short Losses =>      2,571.99
-        ____________________________________________
-	        Net Adjusted Gains  =>     11,530.64
-	     Losses Brought Forward =>     18,631.09
-	      Total Adjusted Losses =>      7,100.45
-        ____________________________________________
-
-
-	     Losses Carried Forward =>      7,100.45
-
-No Name Pty Ltd
-Realized Gains Report for Period Ending 2019 Jun 30
-
-          Asset     Parcel   Units           Cost        From           To         Price         Proceeds       Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
-         AYF.ASX       0    2000.000      11,900.00  2018 Sep 05   2019 May 08        5.80      11,600.00      11,737.09      11,737.09        (137.09)   Short Losses       (137.09)        5.9500
-                       1    2257.000      13,338.87  2018 Oct 11   2019 May 08        5.80      13,090.60      13,121.23      13,121.23         (30.63)   Short Losses        (30.63)        5.9100
-                       2    1743.000      10,301.13  2018 Oct 12   2019 May 08        5.80      10,109.40      10,163.00      10,163.00         (53.60)   Short Losses        (53.60)        5.9100
-                       3    2000.000      11,760.00  2018 Oct 17   2019 May 08        5.80      11,600.00      11,597.09      11,597.09           2.91    Short Gains           2.91         5.8800
-                       4     410.000       2,398.50  2018 Oct 26   2019 May 08        5.80       2,378.00       2,378.91       2,378.91          (0.91)   Short Losses         (0.91)        5.8500
-                       5    2407.000      14,129.09  2018 Nov 05   2019 May 08        5.80      13,960.60      13,906.98      13,906.98          53.62    Short Gains          53.62         5.8700
-                       6    1385.000       8,116.10  2018 Nov 12   2019 May 08        5.80       8,033.00       7,982.55       7,982.55          50.45    Short Gains          50.45         5.8600
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-                           12202.000      71,943.69  2018 Sep 05   2019 May 08        5.80      70,771.60      70,886.86      70,886.86        (115.26)   Short Losses       (222.24)
-                                                                                                                                                          Short Gains         106.98
-
-          Asset     Parcel   Units           Cost        From           To         Price         Proceeds       Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
-         WLE.ASX       0   31667.000      34,833.70  2017 Nov 10   2019 May 20        1.13      35,740.77      34,833.70      34,833.70         907.07    Long Gains          907.07         1.1000
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-                           31667.000      34,833.70  2017 Nov 10   2019 May 20        1.13      35,740.77      34,833.70      34,833.70         907.07    Long Gains          907.07
-
-          Asset     Parcel   Units           Cost        From           To         Price         Proceeds       Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
-       WHFPB.ASX       0     191.000      21,013.82  2016 Jul 27   2018 Dec 03      100.00      19,100.00      21,036.93      21,036.93      (1,936.93)   Long Losses      (1,936.93)      110.0200
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-                             191.000      21,013.82  2016 Jul 27   2018 Dec 03      100.00      19,100.00      21,036.93      21,036.93      (1,936.93)   Long Losses      (1,936.93)
-
-          Asset     Parcel   Units           Cost        From           To         Price         Proceeds       Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
-         TLS.ASX       0    8000.000      28,320.00  2017 Nov 02   2018 Oct 24        3.12      24,970.05      28,351.15      28,351.15      (3,381.10)   Short Losses     (3,381.10)        3.5400
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-                           27825.000      88,423.65  2017 Nov 02   2018 Oct 24        3.12      24,970.05      28,351.15      28,351.15      (3,381.10)   Short Losses     (3,381.10)
-
-          Asset     Parcel   Units           Cost        From           To         Price         Proceeds       Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
-         MQG.ASX       0      98.000       7,575.89  2016 Aug 10   2019 May 08      124.03      12,154.94       7,523.64       7,523.64       4,631.30    Long Gains        4,631.30        77.3050
-                       2       2.000         331.10  2018 Dec 18   2019 May 08      124.03         248.06         329.77         329.77         (81.71)   Short Losses        (81.71)      165.5500
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-                             156.000      12,236.07  2016 Aug 10   2019 May 08      124.03      12,403.00       7,853.42       7,853.42       4,549.58    Short Losses        (81.71)
-                                                                                                                                                          Long Gains        4,631.30
-
-          Asset     Parcel   Units           Cost        From           To         Price         Proceeds       Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
-         FSI.ASX       0   14948.000      23,723.10  2016 Sep 29   2019 May 08        1.73      25,785.30      23,749.19      23,749.19       2,036.11    Long Gains        2,036.11         1.5870
-                       1      52.000          82.68  2016 Sep 30   2019 May 08        1.73          89.70          82.78          82.78           6.92    Long Gains            6.92         1.5900
-                       2    3000.000       4,605.00  2016 Oct 27   2019 May 08        1.73       5,175.00       4,624.95       4,624.95         550.05    Long Gains          550.05         1.5350
-                       3   10000.000      16,000.00  2017 Mar 24   2019 May 08        1.73      17,250.00      16,019.95      16,019.95       1,230.05    Long Gains        1,230.05         1.6000
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-                           28000.000      44,410.78  2016 Sep 29   2019 May 08        1.73      48,300.00      44,476.87      44,476.87       3,823.13    Long Gains        3,823.13
-
-          Asset     Parcel   Units           Cost        From           To         Price         Proceeds       Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
-         CIN.ASX       0     609.000      19,661.33  2017 Aug 10   2018 Oct 25       31.15      18,971.94      19,681.13      19,681.13        (709.19)   Long Losses        (709.19)       32.2846
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-                            4000.000     125,180.81  2017 Aug 10   2018 Oct 25       31.15      18,971.94      19,681.13      19,681.13        (709.19)   Long Losses        (709.19)
-
-          Asset     Parcel   Units           Cost        From           To         Price         Proceeds       Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
-         CDM.ASX       0    9302.000      11,720.52  2017 Aug 10   2018 Oct 31        1.07       9,979.70      11,733.41      11,733.41      (1,753.71)   Long Losses      (1,753.71)        1.2600
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-                          100158.000     129,763.95  2017 Aug 10   2018 Oct 31        1.07       9,979.70      11,733.41      11,733.41      (1,753.71)   Long Losses      (1,753.71)
-
-          Asset     Parcel   Units           Cost        From           To         Price         Proceeds       Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
-        CAMG.ASX       0    8334.000       8,000.64  2017 Dec 14   2018 Oct 25        1.00       8,314.05       8,000.64       8,000.64         313.41    Short Gains         313.41         0.9600
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-                            8334.000       8,000.64  2017 Dec 14   2018 Oct 25        1.00       8,314.05       8,000.64       8,000.64         313.41    Short Gains         313.41
-
-          Asset     Parcel   Units           Cost        From           To         Price         Proceeds       Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
-         BST.ASX       1    8923.000       8,709.41  2016 Oct 04   2018 Oct 23        0.93       8,253.78       8,721.41       8,721.41        (467.64)   Long Losses        (467.64)        0.9761
-                       2    7000.000       6,440.00  2016 Oct 31   2018 Oct 23        0.93       6,475.00       6,459.95       6,459.95          15.05    Long Gains           15.05         0.9200
-                       3    6189.000       5,260.65  2017 Mar 14   2018 Oct 23        0.93       5,724.83       5,280.60       5,280.60         444.23    Long Gains          444.23         0.8500
-                       4    5561.000       4,726.85  2017 Mar 15   2018 Oct 23        0.93       5,143.93       4,726.85       4,726.85         417.08    Long Gains          417.08         0.8500
-                       5   10000.000       8,700.00  2017 May 19   2018 Oct 23        0.93       9,250.00       8,719.95       8,719.95         530.05    Long Gains          530.05         0.8700
-                       6   10000.000       8,650.00  2017 Aug 04   2018 Oct 23        0.93       9,250.00       8,669.95       8,669.95         580.05    Long Gains          580.05         0.8650
-                       7   10000.000       8,800.00  2017 Sep 01   2018 Oct 23        0.93       9,250.00       8,819.95       8,819.95         430.05    Long Gains          430.05         0.8800
-                       8   10869.000       9,999.48  2018 Oct 25   2019 May 08        0.95      10,325.55      10,019.43      10,019.43         306.12    Short Gains         306.12         0.9200
-                       9    4775.000       4,345.25  2018 Oct 31   2019 May 08        0.95       4,536.25       4,365.20       4,365.20         171.05    Short Gains         171.05         0.9100
-                      10    4310.000       3,879.00  2018 Nov 01   2019 May 08        0.95       4,094.50       3,879.00       3,879.00         215.50    Short Gains         215.50         0.9000
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-                          107627.000      98,792.53  2016 Oct 04   2019 May 08        0.95      72,303.83      69,662.29      69,662.29       2,641.54    Short Gains         692.67
-                                                                                                                                                          Long Losses        (467.64)
-                                                                                                                                                          Long Gains        2,416.50
-
-          Asset     Parcel   Units           Cost        From           To         Price         Proceeds       Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
-         BHP.ASX       2     700.000      15,582.00  2017 Jun 21   2018 Oct 24       32.58      22,804.05      15,611.95      15,611.95       7,192.10    Long Gains        7,192.10        22.2600
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-                            5425.000     126,842.17  2016 Sep 30   2018 Oct 24       32.58      22,804.05      15,611.95      15,611.95       7,192.10    Long Gains        7,192.10
-
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-          Totals                         761,441.81                                            343,658.99     332,128.35     332,128.35      11,530.64    Short Losses     (3,685.05)
-                                                                                                                                                          Short Gains       1,113.06
-                                                                                                                                                          Long Losses      (4,867.47)
-                                                                                                                                                          Long Gains       18,970.10
-
-```                                                                                                                                                          
-**A Detailed Market Gains Report** for 2014. This report is useful in planning asset disposals using the manual method to minimize (or maximize for that matter) tax liability, since
-parcels can be selected according  to their gain, loss and whether they qualify as _LONG_ or _SHORT_ gains and losses.
-```
-What The Dickens Superannuation Fund
-Market Gains Report for Period Ending 2010 Jun 30
-
-          Asset     Parcel   Units           Cost        From         Latest       Price           Value        Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
-         HHY.ASX       0    2810.000       2,795.95  2008 Nov 17   2010 Jul 01        1.16       3,264.07       2,882.60       2,882.60         381.46    Long Gains          381.46         0.9950
-                       1    1190.000       1,184.05  2008 Nov 18   2010 Jul 01        1.16       1,382.29       1,207.75       1,207.75         174.55    Long Gains          174.55         0.9950
-                       2    3980.000       3,920.30  2008 Nov 27   2010 Jul 01        1.16       4,623.13       4,025.13       4,025.13         598.00    Long Gains          598.00         0.9850
-                       3    4020.000       3,959.70  2008 Nov 28   2010 Jul 01        1.16       4,669.59       4,039.75       4,039.75         629.84    Long Gains          629.84         0.9850
-                       4    6432.000       6,335.52  2009 Jan 28   2010 Jul 01        1.16       7,471.35       6,494.30       6,494.30         977.05    Long Gains          977.05         0.9850
-                       5    5860.000       8,031.85  2010 Apr 27   2010 Jul 01        1.16       6,806.92       8,148.54       8,148.54      (1,341.62)   Short Losses     (1,341.62)        1.3706
-                       6     539.000         681.98  2010 May 10   2010 Jul 01        1.16         626.10         692.71         692.71         (66.62)   Short Losses        (66.62)        1.2653
-                       7    5000.000       5,807.95  2010 May 28   2010 Jul 01        1.16       5,807.95       5,907.51       5,907.51         (99.56)   Short Losses        (99.56)        1.1616
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-                           29831.000      32,717.30  2008 Nov 17   2010 Jul 01        1.16      34,651.39      33,398.28      33,398.28       1,253.11    Short Losses     (1,507.79)
-                                                                                                                                                          Long Gains        2,760.91
-
-          Asset     Parcel   Units           Cost        From         Latest       Price           Value        Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
-         CPA.ASX       1    6450.000       5,929.20  2009 Oct 30   2010 Jul 01        0.92       5,950.12       5,870.85       5,870.85          79.27    Short Gains          79.27         0.9193
-                       2   13186.000      12,164.07  2009 Dec 10   2010 Jul 01        0.92      12,164.07      12,044.78      12,044.78         119.29    Short Gains         119.29         0.9225
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-                           19636.000      18,093.27  2009 Oct 13   2010 Jul 01        0.92      18,114.19      17,915.62      17,915.62         198.56    Short Gains         198.56
-
-          Asset     Parcel   Units           Cost        From         Latest       Price           Value        Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
-         AYT.ASX       1      57.000          71.53  2008 Nov 24   2010 Jul 01        1.55          88.18          68.88          68.88          19.30    Long Gains           19.30         1.2550
-                       2    5000.000       6,225.00  2008 Dec 15   2010 Jul 01        1.55       7,735.01       6,007.60       6,007.60       1,727.42    Long Gains        1,727.42         1.2450
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-                            5057.000       6,296.53  2008 Nov 24   2010 Jul 01        1.55       7,823.19       6,076.48       6,076.48       1,746.71    Long Gains        1,746.71
-
-          Asset     Parcel   Units           Cost        From         Latest       Price           Value        Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
-         AYF.ASX       1     461.000       3,157.85  2008 Nov 17   2010 Jul 01        6.50       2,995.98       3,040.57       3,040.57         (44.59)   Long Losses         (44.59)        6.8500
-                       2     470.000       3,149.00  2008 Nov 18   2010 Jul 01        6.50       3,054.47       3,028.83       3,028.83          25.64    Long Gains           25.64         6.7000
-                       3    1000.000       6,050.00  2008 Dec 01   2010 Jul 01        6.50       6,498.88       5,761.96       5,761.96         736.92    Long Gains          736.92         6.0500
-                       4     720.000       3,960.00  2008 Dec 29   2010 Jul 01        6.50       4,679.19       3,759.58       3,759.58         919.61    Long Gains          919.61         5.5000
-                       5     370.000       2,035.00  2008 Dec 30   2010 Jul 01        6.50       2,404.59       1,916.23       1,916.23         488.35    Long Gains          488.35         5.5000
-                       6    2542.000      15,000.00  2009 Aug 20   2010 Jul 01        6.50      16,520.15      14,567.32      14,567.32       1,952.83    Short Gains       1,952.83         5.9009
-                       7     107.000         695.38  2010 Apr 16   2010 Jul 01        6.50         695.38         677.17         677.17          18.21    Short Gains          18.21         6.4989
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-                            5670.000      34,047.23  2008 Nov 04   2010 Jul 01        6.50      36,848.64      32,751.67      32,751.67       4,096.97    Short Gains       1,971.04
-                                                                                                                                                          Long Losses         (44.59)
-                                                                                                                                                          Long Gains        2,170.52
-
-          Asset     Parcel   Units           Cost        From         Latest       Price           Value        Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
-         WHF.ASX       1     700.000       1,808.93  2009 Jul 09   2010 Jul 01        2.98       2,082.50       1,808.93       1,808.93         273.57    Short Gains         273.57         2.5842
-                       2    2000.000       6,172.95  2010 May 28   2010 Jul 01        2.98       5,950.00       6,172.95       6,172.95        (222.95)   Short Losses       (222.95)        3.0865
-                       3      20.000          59.50  2010 May 31   2010 Jul 01        2.98          59.50          59.50          59.50           0.00    Zero Gains            0.00         2.9750
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-                            2720.000       8,041.38  2009 Jul 09   2010 Jul 01        2.98       8,092.00       8,041.38       8,041.38          50.62    Short Losses       (222.95)
-                                                                                                                                                          Short Gains         273.57
-
-          Asset     Parcel   Units           Cost        From         Latest       Price           Value        Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
-         WFL.ASX       0   21700.000       8,061.95  2010 Apr 22   2010 Jul 01        0.37       8,061.95       8,061.95       8,061.95           0.00    Zero Gains            0.00         0.3715
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-                           21700.000       8,061.95  2010 Apr 22   2010 Jul 01        0.37       8,061.95       8,061.95       8,061.95           0.00
-
-          Asset     Parcel   Units           Cost        From         Latest       Price           Value        Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
-         WAX.ASX       0    8250.000       5,931.70  2010 Feb 03   2010 Jul 01        0.72       5,931.70       5,931.70       5,931.70           0.00    Zero Gains            0.00         0.7190
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-                            8250.000       5,931.70  2010 Feb 03   2010 Jul 01        0.72       5,931.70       5,931.70       5,931.70           0.00
-
-          Asset     Parcel   Units           Cost        From         Latest       Price           Value        Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
-         WAM.ASX       1    6000.000       5,070.00  2009 Feb 16   2010 Jul 01        1.26       7,590.00       5,086.57       5,086.57       2,503.43    Long Gains        2,503.43         0.8450
-                       3    2434.000       3,124.13  2010 Apr 27   2010 Jul 01        1.26       3,079.01       3,124.13       3,124.13         (45.12)   Short Losses        (45.12)        1.2835
-                       4    3866.000       4,890.49  2010 Apr 29   2010 Jul 01        1.26       4,890.49       4,890.49       4,890.49           0.00    Zero Gains            0.00         1.2650
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-                           12300.000      13,084.62  2009 Feb 16   2010 Jul 01        1.26      15,559.50      13,101.19      13,101.19       2,458.31    Short Losses        (45.12)
-                                                                                                                                                          Long Gains        2,503.43
-
-          Asset     Parcel   Units           Cost        From         Latest       Price           Value        Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
-         WAA.ASX       0    6015.000       6,012.38  2010 May 28   2010 Jul 01        1.00       6,012.38       6,012.38       6,012.38           0.00    Zero Gains            0.00         0.9996
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-                            6015.000       6,012.38  2010 May 28   2010 Jul 01        1.00       6,012.38       6,012.38       6,012.38           0.00
-
-          Asset     Parcel   Units           Cost        From         Latest       Price           Value        Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
-         TLS.ASX       0    1900.000       6,093.95  2009 Oct 13   2010 Jul 01        3.05       5,788.30       6,093.95       6,093.95        (305.65)   Short Losses       (305.65)        3.2073
-                       1    1820.000       6,033.45  2009 Oct 29   2010 Jul 01        3.05       5,544.58       6,033.45       6,033.45        (488.87)   Short Losses       (488.87)        3.3151
-                       2    1850.000       6,100.95  2010 Feb 16   2010 Jul 01        3.05       5,635.98       6,100.95       6,100.95        (464.97)   Short Losses       (464.97)        3.2978
-                       3    2000.000       6,092.95  2010 Mar 11   2010 Jul 01        3.05       6,092.95       6,092.95       6,092.95           0.00    Zero Gains            0.00         3.0465
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-                            7570.000      24,321.30  2009 Oct 13   2010 Jul 01        3.05      23,061.82      24,321.30      24,321.30      (1,259.48)   Short Losses     (1,259.48)
-
-          Asset     Parcel   Units           Cost        From         Latest       Price           Value        Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
-         NAB.ASX       1     232.000       6,102.07  2010 May 06   2010 Jul 01       26.30       6,102.07       6,102.07       6,102.07           0.00    Zero Gains            0.00        26.3020
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-                             232.000       6,102.07  2009 Nov 09   2010 Jul 01       26.30       6,102.07       6,102.07       6,102.07           0.00
-
-          Asset     Parcel   Units           Cost        From         Latest       Price           Value        Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
-         DUI.ASX       4    1745.000       3,490.00  2009 Apr 30   2010 Jul 01        3.02       5,275.05       3,490.00       3,490.00       1,785.05    Long Gains        1,785.05         2.0000
-                       5    1000.000       3,022.95  2010 May 28   2010 Jul 01        3.02       3,022.95       3,022.95       3,022.95           0.00    Zero Gains            0.00         3.0229
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-                            2745.000       6,512.95  2009 Feb 11   2010 Jul 01        3.02       8,298.00       6,512.95       6,512.95       1,785.05    Long Gains        1,785.05
-
-          Asset     Parcel   Units           Cost        From         Latest       Price           Value        Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
-         CTX.ASX       0     666.000       6,393.60  2009 Mar 24   2010 Jul 01        8.94       5,954.04       6,424.30       6,424.30        (470.26)   Long Losses        (470.26)        9.6000
-                       1     584.000       6,053.99  2009 Nov 17   2010 Jul 01        8.94       5,220.96       6,053.99       6,053.99        (833.03)   Short Losses       (833.03)       10.3664
-                       2    1100.000       9,834.00  2010 Feb 16   2010 Jul 01        8.94       9,834.00       9,884.00       9,884.00         (50.00)   Short Losses        (50.00)        8.9400
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-                            2350.000      22,281.59  2009 Mar 24   2010 Jul 01        8.94      21,009.00      22,362.29      22,362.29      (1,353.29)   Short Losses       (883.03)
-                                                                                                                                                          Long Losses        (470.26)
-
-          Asset     Parcel   Units           Cost        From         Latest       Price           Value        Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
-         BSL.ASX       1     900.000       2,079.00  2009 May 01   2010 Jul 01        2.46       2,210.53       2,089.63       2,089.63         120.90    Long Gains          120.90         2.3100
-                       2    2600.000       4,030.00  2009 May 28   2010 Jul 01        2.46       6,385.97       4,030.00       4,030.00       2,355.97    Long Gains        2,355.97         1.5500
-                       4     259.000         714.22  2010 Jan 28   2010 Jul 01        2.46         636.14         714.22         714.22         (78.08)   Short Losses        (78.08)        2.7576
-                       5    2041.000       5,012.99  2010 May 05   2010 Jul 01        2.46       5,012.99       5,012.99       5,012.99           0.00    Zero Gains            0.00         2.4561
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-                            5800.000      11,836.21  2009 May 01   2010 Jul 01        2.46      14,245.64      11,846.84      11,846.84       2,398.79    Short Losses        (78.08)
-                                                                                                                                                          Long Gains        2,476.88
-
-          Asset     Parcel   Units           Cost        From         Latest       Price           Value        Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
-         BLD.ASX       1    1034.000       5,813.01  2010 Jan 21   2010 Jul 01        5.48       5,666.27       5,813.01       5,813.01        (146.74)   Short Losses       (146.74)        5.6219
-                       2    1100.000       6,027.95  2010 May 28   2010 Jul 01        5.48       6,027.95       6,027.95       6,027.95           0.00    Zero Gains            0.00         5.4800
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-                            2134.000      11,840.96  2009 Oct 19   2010 Jul 01        5.48      11,694.22      11,840.96      11,840.96        (146.74)   Short Losses       (146.74)
-
-          Asset     Parcel   Units           Cost        From         Latest       Price           Value        Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
-         BHP.ASX       5     144.000       5,571.36  2008 Feb 20   2010 Jul 01       37.50       5,399.29       5,574.83       5,574.83        (175.54)   Long Losses        (175.54)       38.6900
-                       7     256.000       7,621.12  2008 Oct 06   2010 Jul 01       37.50       9,598.74       7,651.82       7,651.82       1,946.92    Long Gains        1,946.92        29.7700
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-                             400.000      13,192.48  2008 Feb 20   2010 Jul 01       37.50      14,998.03      13,226.65      13,226.65       1,771.39    Long Losses        (175.54)
-                                                                                                                                                          Long Gains        1,946.92
-
-          Asset     Parcel   Units           Cost        From         Latest       Price           Value        Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
-        FARM.990       0       1.000     484,906.85  2008 May 05   2010 Jul 01  561,000.00     561,000.00     511,650.95     511,650.95      49,349.05    Long Gains       49,349.05   484,906.8500
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-                               1.000     484,906.85  2008 May 05   2010 Jul 01  561,000.00     561,000.00     511,650.95     511,650.95      49,349.05    Long Gains       49,349.05
-
-          Asset     Parcel   Units           Cost        From         Latest       Price           Value        Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
-      UBS_INCOME       0   23513.604      21,000.00  2010 Feb 15   2010 Jul 01        0.90      21,152.84      20,532.49      20,532.49         620.35    Short Gains         620.35         0.8931
-                       1    1104.484       1,000.00  2010 Mar 26   2010 Jul 01        0.90         993.59         978.04         978.04          15.55    Short Gains          15.55         0.9054
-                       2     414.491         369.27  2010 Apr 01   2010 Jul 01        0.90         372.88         361.03         361.03          11.85    Short Gains          11.85         0.8909
-                       3    1111.605       1,000.00  2010 May 06   2010 Jul 01        0.90       1,000.00         977.90         977.90          22.10    Short Gains          22.10         0.8996
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-                           26144.184      23,369.27  2010 Feb 15   2010 Jul 01        0.90      23,519.31      22,849.46      22,849.46         669.85    Short Gains         669.85
-
-          Asset     Parcel   Units           Cost        From         Latest       Price           Value        Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
-       UBS_FIXED       0   25167.785      21,000.00  2010 Feb 15   2010 Jul 01        0.84      21,176.18      20,728.35      20,728.35         447.83    Short Gains         447.83         0.8344
-                       1    1187.085       1,000.00  2010 Mar 26   2010 Jul 01        0.84         998.81         987.19         987.19          11.63    Short Gains          11.63         0.8424
-                       2     316.349         263.55  2010 Apr 01   2010 Jul 01        0.84         266.18         260.14         260.14           6.04    Short Gains           6.04         0.8331
-                       3    1188.495       1,000.00  2010 May 06   2010 Jul 01        0.84       1,000.00         987.17         987.17          12.83    Short Gains          12.83         0.8414
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-                           27859.714      23,263.55  2010 Feb 15   2010 Jul 01        0.84      23,441.17      22,962.84      22,962.84         478.33    Short Gains         478.33
-
-          Asset     Parcel   Units           Cost        From         Latest       Price           Value        Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
-        UBS_CASH       1    3801.647       4,001.99  2009 Nov 26   2010 Jul 01        1.05       3,995.89       4,001.99       4,001.99          (6.10)   Short Losses         (6.10)        1.0527
-                       2    2849.544       3,000.00  2010 Jan 21   2010 Jul 01        1.05       2,995.14       3,000.00       3,000.00          (4.86)   Short Losses         (4.86)        1.0528
-                       3   13313.047      14,000.00  2010 Feb 04   2010 Jul 01        1.05      13,993.28      14,000.00      14,000.00          (6.72)   Short Losses         (6.72)        1.0516
-                       4      58.876          61.89  2010 Mar 01   2010 Jul 01        1.05          61.88          61.89          61.89          (0.01)   Short Losses         (0.01)        1.0512
-                       5     948.857       1,000.00  2010 Mar 26   2010 Jul 01        1.05         997.34       1,000.00       1,000.00          (2.66)   Short Losses         (2.66)        1.0539
-                       6      59.844          62.92  2010 Apr 01   2010 Jul 01        1.05          62.90          62.92          62.92          (0.02)   Short Losses         (0.02)        1.0514
-                       7      70.038          73.61  2010 Apr 28   2010 Jul 01        1.05          73.62          73.61          73.61           0.01    Short Gains           0.01         1.0510
-                       8     950.661       1,000.00  2010 May 06   2010 Jul 01        1.05         999.24       1,000.00       1,000.00          (0.76)   Short Losses         (0.76)        1.0519
-                       9      83.922          88.21  2010 Jun 01   2010 Jul 01        1.05          88.21          88.21          88.21           0.00    Zero Gains            0.00         1.0511
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-                           22136.436      23,288.62  2009 Nov 26   2010 Jul 01        1.05      23,267.50      23,288.62      23,288.62         (21.13)   Short Losses        (21.13)
-                                                                                                                                                          Short Gains           0.01
-
-          Asset     Parcel   Units           Cost        From         Latest       Price           Value        Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
-         UBS_AUS       0   21770.682      24,000.00  2008 Dec 17   2010 Jul 01        1.04      22,750.36      24,000.00      24,000.00      (1,249.64)   Long Losses      (1,249.64)        1.1024
-                       1    2223.046       2,400.00  2009 Mar 16   2010 Jul 01        1.04       2,323.08       2,400.00       2,400.00         (76.92)   Long Losses         (76.92)        1.0796
-                       2    2299.952       2,400.00  2009 May 25   2010 Jul 01        1.04       2,403.45       2,400.00       2,400.00           3.45    Long Gains            3.45         1.0435
-                       3     953.107       1,000.00  2010 Mar 26   2010 Jul 01        1.04         996.00       1,000.00       1,000.00          (4.00)   Short Losses         (4.00)        1.0492
-                       4     395.146         408.70  2010 Apr 01   2010 Jul 01        1.04         412.93         408.70         408.70           4.23    Short Gains           4.23         1.0343
-                       5     956.938       1,000.00  2010 May 06   2010 Jul 01        1.04       1,000.00       1,000.00       1,000.00           0.00    Zero Gains            0.00         1.0450
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-                           28598.871      31,208.70  2008 Dec 17   2010 Jul 01        1.04      29,885.81      31,208.70      31,208.70      (1,322.89)   Short Losses         (4.00)
-                                                                                                                                                          Short Gains           4.23
-                                                                                                                                                          Long Losses      (1,326.56)
-                                                                                                                                                          Long Gains            3.45
-
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-      ______________________________________________________________________________________________________________________________________________________________________________________________
-          Totals                         814,410.92                                            901,617.51     839,464.29     839,464.29      62,153.23    Short Losses     (4,168.33)
-                                                                                                                                                          Short Gains       3,595.59
-                                                                                                                                                          Long Losses      (2,016.94)
-                                                                                                                                                          Long Gains       64,742.92
-        ____________________________________________
-	               Market Gains =>     68,338.51
-	              Market Losses =>      6,185.28
-        ____________________________________________
-
-After Application of Deferred Losses
-	             Deferred Gains =>     62,153.23
-        ____________________________________________
-
-
-```
-
-**A Depreciation Report** (not detailed)
-```
-No Name Pty Ltd
-Depreciation Schedule for the Period [2017 Jul 01, 2018 Jul 01]
-
-           Asset      Method      From          To           Opening        Closing       Second Element  Adjusted    Depreciation
-      ____________________________________________________________________________________________________________________________
-      WESTROW.TV  Dim. Value [2017 Jul 01, 2018 Jul 01]      1,637.00       1,310.05           0.00       1,310.05         326.95
-   WESTROW.TABLE  Dim. Value [2017 Jul 01, 2018 Jul 01]      2,540.00       2,159.52           0.00       2,159.52         380.48
-  WESTROW.STOOLS  Dim. Value [2017 Jul 01, 2018 Jul 01]      1,640.00       1,394.34           0.00       1,394.34         245.66
-    WESTROW.SOFA  Dim. Value [2017 Jul 01, 2018 Jul 01]      2,985.35       2,538.16           0.00       2,538.16         447.19
-    WESTROW.OVEN  Dim. Value [2017 Jul 01, 2018 Jul 01]      2,216.00       1,847.17           0.00       1,847.17         368.83
-   WESTROW.LIFTS  Dim. Value [2017 Jul 01, 2018 Jul 01]     10,394.00       9,702.02           0.00       9,702.02         691.98
-     WESTROW.HOB  Dim. Value [2017 Jul 01, 2018 Jul 01]      2,007.00       1,672.96           0.00       1,672.96         334.04
-  WESTROW.FRIDGE  Dim. Value [2017 Jul 01, 2018 Jul 01]      1,409.00       1,174.49           0.00       1,174.49         234.51
-    WESTROW.FANS  Dim. Value [2017 Jul 01, 2018 Jul 01]      1,082.00         937.93           0.00         937.93         144.07
-    WESTROW.DISH  Dim. Value [2017 Jul 01, 2018 Jul 01]      2,100.00       1,680.58           0.00       1,680.58         419.42
-  WESTROW.CARPET  Dim. Value [2017 Jul 01, 2018 Jul 01]      3,491.00       2,793.76           0.00       2,793.76         697.24
- WESTROW.CAPITAL  Dim. Value [2017 Jul 01, 2018 Jul 01]    305,204.00     289,964.70           0.00     289,964.70      15,239.30
-     WESTROW.BED  Dim. Value [2017 Jul 01, 2018 Jul 01]      1,081.50         919.50           0.00         919.50         162.00
-  WESTROW.AIRCON  Dim. Value [2017 Jul 01, 2018 Jul 01]      8,291.00       7,187.05           0.00       7,187.05       1,103.95
-        KSH.POOL  Pool Value [2017 Jul 01, 2018 Jul 01]     15,597.77      12,695.84           0.00      12,574.95       2,901.93
-
- Depreciation from Sales                                                                                                    20.89
-      ____________________________________________________________________________________________________________________________
-     Period Depreciation                                                                                                23,718.46
-```
-
-
-# The Transaction Listing #
-
-The other useful output from _Minus Plus_ is the transaction listing. This is broadly similar to the input journal
-but several transactions have been expanded,
-```
-2008 Jan 21,   WILKINS.CON,          CASH,       10.00,           , # Contribution
-2008 Feb 08,          CASH,     BANK.FEES,       10.00,           , # Bank Fees
-2008 Feb 20,   WILKINS.CON,           ANZ,       55.50,           , # Contribution
-2008 Feb 20,      EMMA.NON,           ANZ,    80320.44,           , # Contribution
-2008 Feb 20,           ANZ,       BHP.ASX,    80370.44,   2076.000, 50.00, # BHP Shares Initial Investment, [[BHP Holding Statement 2008 Feb]], [[BHP Buy 2008 Feb]]
-2008 Feb 29,   WILKINS.CON,          CASH,      500.00,           , # Contribution
-2008 Mar 03,          CASH,         ADMIN,      374.00,           , # Simple Fund Subscription
-2008 Mar 04,          CASH,        ESAVER,      125.00,           , # Transfer to Savings
-2008 Mar 04, WILKINS.TAX-FREE,        ESAVER,     1583.44,           , # WILKINS Roll in
-2008 Mar 04, WILKINS.TAXABLE,        ESAVER,   146525.18,           , # WILKINS Roll in
-2008 Mar 05,           ANZ,          CASH,        5.49,           , # Transfer to Bank
-2008 Mar 06,          CASH,        ESAVER,        6.48,           , # Transfer to Savings
-2008 Mar 12,        ESAVER,    TERM00.CUA,    70000.00,           , 2008 Jun 12, # Term deposit 3 months
-2008 Mar 12,        ESAVER,           ANZ,    50000.00,           , # Transfer to ANZ Account
-2008 Mar 13,           ANZ,     PXUPA.ASX,    10982.95,    150.000, 32.95, # Initial Investment PXUPA, [[PXUPA Holding Statement 2008 Mar]], [[PXUPA Buy 2008 Mar]]
-2008 Mar 13,           ANZ,     BENPA.ASX,    13270.45,    150.000, 32.95, # Initial Investment BENPA, [[BENPA Holding Statement 2008 Mar]], [[BENPA Buy 2008 Mar]]
-2008 Mar 13,           ANZ,     SGBPD.ASX,    10537.95,    110.000, 32.95, # Initial Investment SGBPD, [[SGBPD Holding Statement 2008 Mar]], [[SGBPD Buy 2008 Mar]]
-2008 Mar 13,           ANZ,     IAGPB.ASX,    14732.95,    150.000, 32.95, # Initial Investment IAGPB, [[IAGPB Holding Statement 2008 Mar]], [[IAGPB Buy 2008 Mar]]
-2008 Mar 13,           ANZ,        ESAVER,      475.00,           , # Transfer to ESAVER
-2008 Mar 18,       ANZ.INT,           ANZ,       50.29,           , # Interest (ANZ)
-2008 Mar 18, I_TAX.BHP.ASX,      FRANKING,      284.15,           , # BHP.ASX Franking Credits
-2008 Mar 18,   DIV.BHP.ASX,          CASH,      663.02,           , 2008 Feb 25, # BHP 356th Dividend, [[BHP Dividend 2008 Mar]]
-2008 Mar 19,          CASH,        ESAVER,      663.00,           , # Transfer to ESAVER
-2008 Mar 21, # CUA Bank Statements, [[CUA Statement 2008 Mar]]
-2008 Mar 28,           ANZ,          CASH,       50.00,           , # Transfer to CUA
-2008 Mar 29,          CASH,        ESAVER,       50.00,           , # Transfer to ESAVER
-2008 Apr 01,       ESA.INT,        ESAVER,      337.05,           , # eSaver Interest
-2008 Apr 04,     EMMA.WORK,          CASH,     7895.06,           , # Employer Contribution
-2008 Apr 05,          CASH,        ESAVER,     7895.01,           , # Transfer to ESAVER
-2008 Apr 09,   WILKINS.NON,           ANZ,     8382.00,           , # Contributions (WILKINS.
-2008 Apr 09,           ANZ,       BHP.ASX,     8432.00,    200.000, 50.00, # BHP in specie transfer (200 units), [[BHP Holding Statement 2008 Apr]], [[BHP Buy 2008 Apr]]
-2008 Apr 09,        ESAVER,           ANZ,       50.00,           , # Transfer to ANZ Account
-2008 Apr 12,   WILKINS.NON,        ESAVER,    14000.00,           , # Contribution
-2008 Apr 18,       ANZ.INT,           ANZ,        0.01,           , # Interest (ANZ)
-2008 Apr 23,   WILKINS.SPC,        ESAVER,     3000.00,           , # Spouse contribution
-2008 May 01,       ESA.INT,        ESAVER,      268.98,           , # Interest (ESaver)
-2008 May 01,        ESAVER,          CASH,    48100.00,           , # Transfer to Cash
-2008 May 01, I_TAX.BENPA.ASX,      FRANKING,      197.46,           , # BENPA.ASX Franking Credits
-2008 May 01, DIV.BENPA.ASX,          CASH,      460.74,           , 2008 Apr 14, # BENPA Interim Dividend, [[BENPA Dividend 2008 May]]
-2008 May 05,          CASH,      FARM.990,    48500.00,      1.000, # Down payment on Farm
-2008 May 09,     EMMA.WORK,          CASH,    14183.06,           , # Employer Contribution
-2008 May 10,          CASH,        ESAVER,    14200.00,           , # Transfer to ESAVER
-2008 May 12,   WILKINS.NON,        ESAVER,    37500.00,           , # Contribution
-2008 May 12,   WILKINS.CON,        ESAVER,    12500.00,           , # Contribution
-2008 May 12,          CASH,        ESAVER,       23.88,           , # Transfer to ESAVER
-2008 May 12,          CASH,        ESAVER,   318539.01,           , # Transfer to ESAVER
-2008 May 12, EMMA.TAX-FREE,          CASH,     5000.00,           , # Emma's Rollin
-2008 May 12,  EMMA.TAXABLE,          CASH,   313539.01,           , # Emma's Rollin
-2008 May 20, I_TAX.SGBPD.ASX,      FRANKING,       73.31,           , # SGBPD.ASX Franking Credits
-2008 May 20, DIV.SGBPD.ASX,          CASH,      171.06,           , 2008 May 04, # Dividends (SGBPD), [[SGBPD Dividend 2008 May]]
-2008 May 21,          CASH,        ESAVER,      190.00,           , # Transfer to ESAVER
-2008 May 31,       ESA.INT,        ESAVER,     1557.40,           , # Interest (ESaver)
-2008 Jun 06,     EMMA.WORK,          CASH,    14022.36,           , # Employer Contribution
-2008 Jun 07,          CASH,        ESAVER,    14023.00,           , # Transfer to ESAVER
-2008 Jun 12,    TERM00.INT,        ESAVER,     1314.47,           , # Interest (CUA Term Deposit)
-2008 Jun 12,    TERM00.CUA,        ESAVER,    70000.00,           , # Close term deposit
-2008 Jun 16, I_TAX.IAGPB.ASX,      FRANKING,      145.36,           , # IAGPB.ASX Franking Credits
-2008 Jun 16, DIV.IAGPB.ASX,          CASH,      339.18,           , 2008 May 28, # IAGPB Dividend, [[IAGPB Dividend 2008 Jun]]
-2008 Jun 16,     IAGPB.ASX,          CASH,    15000.00,   -150.000, # Disposal of 150 units in IAGPB.ASX - No Brokerage, [[IAGPB Sell 2008 Jun]], [[IAGPB Holding Statement 2008 Jun]]
-2008 Jun 16,          CASH,        ESAVER,    15339.00,           , # Transfer to ESAVER
-2008 Jun 26,        ESAVER,          CASH,   436550.00,           , # Transfer from ESAVER
-2008 Jun 26,          CASH,      FARM.990,   436401.85,          I, 2008 May 05, # Farm Final Installment
-2008 Jun 26,          CASH,      FARM.990,        5.00,          I, 2008 May 05, # Bank Charges for Bank Cheque
-2008 Jun 27,        ESAVER,          CASH,      600.00,           , # Transfer from ESAVER
-2008 Jun 29,        ESAVER,          CASH,    26100.00,           , # Transfer to Cash
-2008 Jun 30, FOR.PXUPA.ASX,          CASH,      726.63,           , # PXUPA distribution, [[PXUPA Distribution 2008 Jun]]
-2008 Jun 30,      CASH.INT,          CASH,        3.44,           , # Cash A/C Interest
-2008 Jun 30,     EMMA.WORK,          CASH,    12576.00,           , # Employer Contribution
-2008 Jun 30,     EMMA.WORK,          CASH,     1607.06,           , # Employer Contribution
-2008 Jun 30,       ESA.INT,        ESAVER,     2252.98,           , # Interest (ESaver)
-```
-Above is the listing for the _Example_ folder; the document have not been located (because the document folder doesn't exist!), and this is indicated
-by them shown surrounded by double square brackets. If the files were found they are presented as a URI instead; as in this clip from another listing:
-```
-2014 Mar 20,        ESAVER,        DEBTOR,    15000.00,           , # ARG Buy SPP
-2014 Mar 21,          CASH,        ESAVER,      995.00,           , # Transfer to ESaver
-2014 Mar 21,           ANZ,          CASH,     1086.00,           , # Transfer to Cash
-2014 Mar 21,           ANZ,       TAX.GST,        1.81,           , # , II, # GST BHP.ASX
-2014 Mar 21,           ANZ,       BHP.ASX,     5854.90,    164.000, 18.14, # Buy 164 BHP, file:///Users/me/CloudStation/Projects/Accounts/WTDSF%20Documents/BHP%20Holding%20Statement%202014%20Mar.pdf, file:///Users/me/CloudStation/Projects/Accounts/WTDSF%20Documents/BHP%20Buy%202014%20Mar%2021.pdf
-2014 Mar 24,          CASH,        ESAVER,     1086.00,           , # Transfer to ESaver
-2014 Mar 26,        ESAVER,        DEBTOR,     4340.00,           , # TGG SPP, file:///Users/me/CloudStation/Projects/Accounts/WTDSF%20Documents/TGG%20Buy%202014%20Mar.pdf
-2014 Mar 26, I_TAX.BHP.ASX,      FRANKING,      360.60,           , # BHP.ASX Franking Credits
-2014 Mar 26,   DIV.BHP.ASX,          CASH,      841.41,           , 2014 Mar 03, # BHP Dividend, file:///Users/me/CloudStation/Projects/Accounts/WTDSF%20Documents/BHP%20Dividend%202014%20Mar.pdf
-2014 Mar 26,       AGF.DUE,       AGF.ASX,      518.94,    678.000, # AMP China Dist, file:///Users/me/CloudStation/Projects/Accounts/WTDSF%20Documents/AGF%20Holding%20Statement%202014%20Mar.pdf, file:///Users/me/CloudStation/Projects/Accounts/WTDSF%20Documents/AGF%20Distribution%202014%20Mar.pdf
-2014 Mar 27,          CASH,        ESAVER,      842.00,           , # Transfer to ESaver
-2014 Mar 31,        ESAVER,          CASH,     4500.00,           , # Transfer to Cash
-2014 Mar 31,       ESA.INT,        ESAVER,      152.15,           , # ESaver interest
-2014 Mar 31, I_TAX.WAM.ASX,      FRANKING,      305.46,           , # WAM.ASX Franking Credits
-2014 Mar 31,   DIV.WAM.ASX,       WAM.ASX,      712.73,    367.000, 2014 Mar 18, # WAM DRP, file:///Users/me/CloudStation/Projects/Accounts/WTDSF%20Documents/WAM%20Holding%20Statement%202014%20Mar.pdf, file:///Users/me/CloudStation/Projects/Accounts/WTDSF%20Documents/WAM%20Dividend%202014%20Mar.pdf
-2014 Apr 01, UBS_INCOME.DUE,    UBS_INCOME,      517.79,    538.467, # Diversified Credit Dist, file:///Users/me/CloudStation/Projects/Accounts/WTDSF%20Documents/UBS%20Distribution%202014%20Apr.pdf
-2014 Apr 01,   UBS_AUS.DUE,       UBS_AUS,      378.29,    345.976, # Australian Bond Dist, file:///Users/me/CloudStation/Projects/Accounts/WTDSF%20Documents/UBS%20Distribution%202014%20Apr.pdf
-2014 Apr 01,  UBS_CASH.DUE,      UBS_CASH,      123.31,    118.079, # Cash Fund Dist, file:///Users/me/CloudStation/Projects/Accounts/WTDSF%20Documents/UBS%20Distribution%202014%20Apr.pdf
-2014 Apr 01, UBS_FIXED.DUE,     UBS_FIXED,      497.58,    564.022, # Diversified Fixed Income Dist, file:///Users/me/CloudStation/Projects/Accounts/WTDSF%20Documents/UBS%20Distribution%202014%20Apr.pdf
-```
+After creating a new asset name any associated dividend names
+will also need redefining when used.
