@@ -849,7 +849,7 @@ but several transactions have been expanded,
 2008 Jun 30,       ESA.INT,        ESAVER,     2252.98,           , # Interest (ESaver)
 ```
 Above is the listing for the _Example_ folder; the document have not been located (because the document folder doesn't exist!), and this is indicated
-by them shown surrounded by double square brackets. If the files were found they are presented as a URI instead; as in this clip from another listing:
+by them being shown surrounded by double square brackets. If the files were found they are presented as a URI instead; as in this clip from another listing:
 ```
 2014 Mar 20,        ESAVER,        DEBTOR,    15000.00,           , # ARG Buy SPP
 2014 Mar 21,          CASH,        ESAVER,      995.00,           , # Transfer to ESaver
@@ -871,3 +871,4 @@ by them shown surrounded by double square brackets. If the files were found they
 2014 Apr 01,  UBS_CASH.DUE,      UBS_CASH,      123.31,    118.079, # Cash Fund Dist, file:///Users/me/CloudStation/Projects/Accounts/WTDSF%20Documents/UBS%20Distribution%202014%20Apr.pdf
 2014 Apr 01, UBS_FIXED.DUE,     UBS_FIXED,      497.58,    564.022, # Diversified Fixed Income Dist, file:///Users/me/CloudStation/Projects/Accounts/WTDSF%20Documents/UBS%20Distribution%202014%20Apr.pdf
 ```
+The documents can be stored on a remote server if a suitable _Document_Protocol_ is defined, e.g. _https://_
