@@ -871,4 +871,7 @@ by them being shown surrounded by double square brackets. If the files were foun
 2014 Apr 01,  UBS_CASH.DUE,      UBS_CASH,      123.31,    118.079, # Cash Fund Dist, file:///Users/me/CloudStation/Projects/Accounts/WTDSF%20Documents/UBS%20Distribution%202014%20Apr.pdf
 2014 Apr 01, UBS_FIXED.DUE,     UBS_FIXED,      497.58,    564.022, # Diversified Fixed Income Dist, file:///Users/me/CloudStation/Projects/Accounts/WTDSF%20Documents/UBS%20Distribution%202014%20Apr.pdf
 ```
-The documents can be stored on a remote server if a suitable _Document_Protocol_ is defined, e.g. _https://_
+The documents can be stored on a remote server if a suitable _Document_Protocol_ is defined, e.g.
+```
+<<,Document_Protocol, https://,>>
+```
