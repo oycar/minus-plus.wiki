@@ -1,5 +1,3 @@
-## Minus-Plus Usage ##
-
 Here are a number of examples of that extend the examples in the _example.jrn_
 file to demonstrate
 how different financial transactions can be accounted for using _Minus Plus_.
