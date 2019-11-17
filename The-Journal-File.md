@@ -873,3 +873,5 @@ The documents can be stored on a remote server if a suitable _Document_Protocol_
 ```
 <<,Document_Protocol, https://,>>
 ```
+
+[Next](https://github.com/oycar/minus-plus/wiki/The-Journal-File)
