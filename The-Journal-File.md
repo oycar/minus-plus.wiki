@@ -1,5 +1,3 @@
-## The Journal ##
-
 # Transaction Records #
 
 The main input file is the _journal_ consisting of lines of text where most lines describe transactions; for example a simple transaction is
