@@ -463,3 +463,16 @@ SPLIT, ABC.AX, ASSET.CAPITAL.SHARES:ABC.ASX, 1.0
 
 After creating a new asset name any associated dividend names
 will also need redefining when used.
+
+# A Transition to Retirement Income Stream #
+
+_Minus Plus_ doesn't handle tax segregation of pensions yet for Australian super funds, but it can
+create and account for a TRIS, an income stream that is based on funds in the accumulation phase. 
+To create a new liability to support a TRIS use the following syntax
+```
+2012 Oct 01,  LIABILITY.MEMBER.STREAM:EMMA.STREAM, EXPENSE.NON-DEDUCTIBLE.BENEFIT:EMMA.BENEFIT,     100000.00, # Transfer $100000 to an income stream account for Emma
+2012 Oct 02,                                 CASH,                                 EMMA.STREAM,      10000.00, # Make an income stream payment payment - the maximum of 10% in this case
+```
+This will create a pot of $100,000 to support an income stream; it will be apportioned automatically between 
+tax-free and taxable funds, as will any payments made from it. (Note this is a **LIABILITY** so payments are debited
+to the stream; and credited to the asset account, since this is an outgoing of the fund.)
