@@ -15,7 +15,30 @@ _Minus Plus_ creates accounts on  the fly when first encountered using their ful
 account each is. The naming system is hierarchical with a dotted _class name_ followed by a colon and a unique
 _leaf name_. On subsequent uses the leaf name alone can be used to identify the account.
 There is some latitude in naming accounts, although certain rules need to be followed for accounts to
-be drawn up properly.
+be drawn up properly. 
+
+To be clear you can use other names, for example MY.PIGGY.BANK, and so the following transaction
+is legitimate
+```
+2017 May 05, POCKET.MONEY, MY.PIGGY.BANK, 1.50, # Pay $1.50 from my pocket money to my piggy bank 
+```
+_but_ if you want _Minus Plus_ to process this nicely in the financial records you might want to use 
+```
+ 2017 May 05, INCOME:POCKET.MONEY, ASSET.CURRENT:MY.PIGGY.BANK, 1.50, # Pay $1.50 from pocket money to my piggy bank 
+```
+instead. Furthermore if taxable income is a concern 
+```
+ 2017 May 05, INCOME.EXEMPT:POCKET.MONEY, ASSET.CURRENT:MY.PIGGY.BANK, 1.50, # Pay $1.50 from my pocket money to my piggy bank 
+```
+is even better. After this initial first declaration you can just go ahead and use  the initial form subsequently; 
+```
+2017 May 07, POCKET.MONEY, MY.PIGGY.BANK, 3.00, # Another $3 for my piggy bank 
+2017 May 10, MY.PIGGY.BANK, EXPENSE.NON-DEDUCTIBLE:SNACKS, 1.00, # use $1 for snacks - newly declared as an EXPENSE
+2017 May 11, MY.PIGGY.BANK, SNACKS, 1.00, # And again - now SNACKS is declared I can use it in the short form 
+```
+and still print out statements and reports.
+
+
 
 Example bank account names might be as follows:
 
@@ -237,36 +260,11 @@ These are
 * **LIABILITY.TAX:RESIDUAL** An internal account for rounding error accumulation in tax payments.
 (Tax office paperwork is often rounded; _Minus Plus_ does not round.)
 * **LIABILITY.TAX:TAX.GST** An internal account for recording GST owed
-* **LIABILITY.TAX:FRANKING.TAX** Franking tax owed under the imputation system by  company
 * **ASSET.CURRENT.TAX:TAX.WITHOLDING** Withholding tac paid.
 * **ASSET.CURRENT.TAX:TAX.PAYG** Tax installments paid.
 * **INCOME.GAINS.REALIZED:GAINS**       Realized capital gains
 * **EXPENSE.LOSSES.REALIZED:LOSSES**    Realized capital losses
 * **EXPENSE.UNREALIZED:MARKET.CHANGES** Unrealized market changes
-
-
-# The Special Class #
-
-For tax offsets (such as franking), taxable gains and to make balancing adjustments with
-regard to future liabilities and assets _Minus Plus_ maintains a _SPECIAL_ account class.
-Within this class are several predefined accounts;
-
-* **SPECIAL.OFFSET.NO_CARRY:NO_CARRY.OFFSETS** - Tax offsets which cannot be carried forward to later years
-* **SPECIAL.OFFSET.CARRY:CARRY.OFFSETS** - Tax offset which can be carried forward to later years
-* **SPECIAL.OFFSET.REFUNDABLE:REFUNDABLE.OFFSETS** Tax offsets which are refundable
-* **SPECIAL.FRANKING:FRANKING** The Franking account balance
-* **SPECIAL.FRANKING:FRANKING.PAID** Franking sub-account showing disbursed credits
-* **SPECIAL.FRANKING:FRANKING.STAMPED** Franking sub-account showing net tax paid
-* **SPECIAL.FRANKING.OFFSET:FRANKING.DEFICIT** The franking deficit account
-* **SPECIAL.TAX:LIC.CREDITS** LIC Deduction account
-* **SPECIAL.ACCOUNT:NULL** A null account which does not take part in any balancing
-
-These accounts should typically not be used in a transaction file; although it is necesary
-to explicitly set the various tax offsets explicitly occasionally. For example
-```
-2018 Jun 30, REFUNDABLE.OFFSETS, NULL,  400.00, # Set the value of refundable offsets to $400
-```
-Offsets are a tax credit; they should be inserted in the credit account field.
 
 
 # Linked Accounts #
@@ -307,10 +305,11 @@ journal file must include, before any transactions are processed, the _control_r
 initial financial year
 
 ```
-## Set the financial year to that ending in 2008 and start processing the transactions
+## Set the financial year to that starting on 2007 Jul 01 and start processing the transactions - this
+## Should be the financial year present. A date apart from Jul 01 can be used, but the that becomes 
+## the start of the financial year  
 
-SET_FINANCIAL_YEAR, 2008
-START_JOURNAL
+START_JOURNAL, 2007 Jul 01
 ```
 
 The _example.jrn_ file gives a short example of a journal file; it begins like this:
