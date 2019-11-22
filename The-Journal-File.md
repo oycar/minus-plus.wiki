@@ -121,9 +121,13 @@ file names; if these are placed in the folder specified by **Document_Root** a h
 protocol specified by **Document_Protocol** will be appended to the comments on the output
 listing.
 
+# Control Records #
+
 Apart from _state_records_ more fine control of how *Minus Plus* operates can be obtained with _control records_. Unlike
 _state_records_ these can either interrogate or modify the accounts or set time varying properties like taxation rates
 and levies. They can also indicate share splits, share merges and asset name changes.
+
+
 
 For an  individual tax payer tax rates, levies and offsets are quite complex and can vary from year to year.
 For example here they are for financial year 2018, (i.e 2017-2018) in Australia.
@@ -133,7 +137,8 @@ For example here they are for financial year 2018, (i.e 2017-2018) in Australia.
 #
 ##
 ## Tax Rates (2018)
-## Defined using control records - which set values which can be time variable
+## Defined using control records - which can set values which can be time varying 
+## For example inidividual tax bands 
 ## Tax Bands are defined as (Rate, Threshold) pairs, if a threshold is missing
 ## it defaults to zero;  
 ##         Tax Bands            1st Band  1st Threshold 2nd Band  2nd Threshold 3rd Band  3rd Threshold  4th Band  4th Threshold 5th Band  5th Threshold
@@ -289,7 +294,7 @@ Linked accounts to
 are
 
 * **INCOME.DISTRIBUTION** _DIST.LEAF.NAME_
-* **INCOME.DISTRIBUTION** _DIST.LEAF.NAME_
+* **INCOME.DIVIDEND**     _DIV.LEAF.NAME_
 * **INCOME.FOREIGN**      _FOR.LEAF.NAME_
 * **INCOME.GAINS.NET**    _GAINS.LEAF.NAME_
 
