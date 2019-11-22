@@ -188,7 +188,11 @@ _Minus Plus_ can import _csv_ data files containing time varying data, (such as 
 
 ## Provided price data is surrounded by %% symbols
 ## Any date format readable by Minus Plus is ok
-## The above fields
+## The above declarations mean that in 
+## each row of data the first column is a date and the array key, and 
+## the fifth column is not a date and is the array value, with
+## the array having name Price so that reading the first row 
+## would set Price[2019 Oct 28] => 6.20, with other fields being ignored
 %%
 28/10/2019,6.18,6.2,6.18,6.2,0.02,0.32,11409
 25/10/2019,6.18,6.18,6.18,6.18,0.08,1.31,3419
