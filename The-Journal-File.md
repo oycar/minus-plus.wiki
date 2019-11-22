@@ -230,13 +230,13 @@ records accurately some types of account must have certain class names. The impo
 class names are
 
 * **ASSET.CURRENT** - a current asset, i.e. a liquid asset or one that will be liquid within twelve months
-* **ASSET.TERM**  - an asset with such a term depost or loan with a fixed term; note that if the term is within twelve months
-_Minus Plus_ will reassign this asset to the _ASSET.CURRENT_ class automatically
+* **ASSET.TERM**  - an asset with such a term deposit or loan with a fixed term; note that if the term is within twelve months this will be treated as a current asset in financial statements
+
 * **ASSET.CAPITAL** - an asset subject to capital gains (and by definition not a current asset). These are unitized assets
 * **ASSET.FIXED** - a depreciating asset - so not subject to capital gains. These are unitized assets.
 
 * **LIABILITY.CURRENT** - a current liability
-* **LIABILITY.TERM** - A liability with a fixed term, such as a loan. Again when within twelve months of maturity this would be reassigned to the _LIABILITY.CURRENT_ class.
+* **LIABILITY.TERM** - A liability with a fixed term, such as a loan, again if the term is within twelve months this will be treated as a current liability in financial statements
 * **LIABILITY.MEMBER** - Accounts used to track the members' interests in a superannuation fund
 * **LIABILITY.MEMBER.STREAM** - A liability supporting a SMSF member's income steam
 
@@ -264,10 +264,10 @@ These are
 * **EXPENSE.DEPRECIATION:DEPRECIATION** The depreciation account
 * **INCOME.APPRECIATION:APPRECIATION.SOLD** Appreciation on disposal of a depreciating asset
 * **EXPENSE.DEPRECIATION:DEPRECIATION.SOLD** Depreciation on disposal of a depreciating asset
-* **LIABILITY.TAX:DEFERRED.TAX** Deferred tax owed.
 * **LIABILITY.TAX:TAX** Income tax owed.
-* **LIABILITY.TAX:RESIDUAL** An internal account for rounding error accumulation in tax payments.
-(Tax office paperwork is often rounded; _Minus Plus_ does not round.)
+* **LIABILITY.TAX:RESIDUAL** An internal account for error accumulation in tax payments.
+(Accounts transferred from old records might have discrepancies, or rounding errors can accrue. The value of this 
+account is actually equal to any accummulated unpaid or overpaid tax at the beginning of the financial year.)
 * **LIABILITY.TAX:TAX.GST** An internal account for recording GST owed
 * **ASSET.CURRENT.TAX:TAX.WITHOLDING** Withholding tac paid.
 * **ASSET.CURRENT.TAX:TAX.PAYG** Tax installments paid.
