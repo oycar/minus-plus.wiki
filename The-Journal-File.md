@@ -1,40 +1,39 @@
 # Transaction Records #
 
-The main input file is the _journal_ consisting of lines of text where most lines describe transactions; for example a simple transaction is
+The main input file is the _journal_ consisting of lines of text where typically lines describe transactions; for example a simple transaction is
 
 ```
-2018 Jun 01,           CBA,     BANK.FEES,          10.00, # CBA Fees
+2018-Jun-01           CBA     BANK.FEES          10.00 # CBA Fees
 ```
 
-Each transaction is comma-separated list of fields; the first field records the date in one of the several supported [formats](https://github.com/oycar/minus-plus/wiki/Date-Format).
+So each transaction consists of a single line of text fields separated by white space characters.  The first field records the date in one of the several supported [formats](https://github.com/oycar/minus-plus/wiki/Date-Format).
 Normally the next two fields record a credit account (from which money is paid out) and a debit account; which receives the payment. The next field is the amount transacted
 (which in the above example is _$10.00_), with a final optional comment indicated by a _#_ symbol. So the above transaction records that _$10_ was
-paid in bank fees from an account with the short name **CBA**  on June 1st, 2018.   
+paid in bank fees from an account with the short name **CBA**  on June 1st, 2018. The comment indicated by the _#_ character will be interpreted as a single field despite containing white space characters.
 
-_Minus Plus_ creates accounts on  the fly when first encountered using their full name to decide what type of
+_Minus Plus_ creates accounts on  the fly when first encountered using their full name to decide which type of
 account each is. The naming system is hierarchical with a dotted _class name_ followed by a colon and a unique
 _leaf name_. On subsequent uses the leaf name alone can be used to identify the account.
-There is some latitude in naming accounts, although certain rules need to be followed for accounts to
-be drawn up properly. 
+There is much freedom in naming accounts, but, if accounts suitable for tax or financial reporting are required certain rules need to be followed for account names.
 
-To be clear you can use other names, for example MY.PIGGY.BANK, and so the following transaction
+To be clear you can use arbitrary names, for example MY.PIGGY.BANK, and so the following transaction
 is legitimate
 ```
-2017 May 05, POCKET.MONEY, MY.PIGGY.BANK, 1.50, # Pay $1.50 from my pocket money to my piggy bank 
+2017-May-05 POCKET.MONEY MY.PIGGY.BANK 1.50 # Pay $1.50 from my pocket money to my piggy bank 
 ```
 _but_ if you want _Minus Plus_ to process this nicely in the financial records you might want to use 
 ```
- 2017 May 05, INCOME:POCKET.MONEY, ASSET.CURRENT:MY.PIGGY.BANK, 1.50, # Pay $1.50 from pocket money to my piggy bank 
+ 2017-May-05 INCOME:POCKET.MONEY ASSET.CURRENT:MY.PIGGY.BANK 1.50 # Pay $1.50 from pocket money to my piggy bank 
 ```
 instead. Furthermore if taxable income is a concern 
 ```
- 2017 May 05, INCOME.EXEMPT:POCKET.MONEY, ASSET.CURRENT:MY.PIGGY.BANK, 1.50, # Pay $1.50 from my pocket money to my piggy bank 
+ 2017-May-05 INCOME.EXEMPT:POCKET.MONEY ASSET.CURRENT:MY.PIGGY.BANK 1.50 # Pay $1.50 from my pocket money to my piggy bank 
 ```
 is even better. After this initial first declaration you can just go ahead and use  the initial form subsequently; 
 ```
-2017 May 07, POCKET.MONEY, MY.PIGGY.BANK, 3.00, # Another $3 for my piggy bank 
-2017 May 10, MY.PIGGY.BANK, EXPENSE.NON-DEDUCTIBLE:SNACKS, 1.00, # use $1 for snacks - newly declared as an EXPENSE
-2017 May 11, MY.PIGGY.BANK, SNACKS, 1.00, # And again - now SNACKS is declared I can use it in the short form 
+2017-May-07 POCKET.MONEY MY.PIGGY.BANK 3.00 # Another $3 for my piggy bank 
+2017-May-10 MY.PIGGY.BANK EXPENSE.NON-DEDUCTIBLE:SNACKS 1.00 # use $1 for snacks - newly declared as an EXPENSE
+2017-May-11 MY.PIGGY.BANK SNACKS 1.00 # And again - now SNACKS is declared I can use it in the short form 
 ```
 and still print out statements and reports.
 
@@ -59,8 +58,8 @@ final component of the class name; so a good option for the class
 name is **ASSET.CURRENT.BANK**; if there are many accounts
 they could be further sub-classified; by bank for example **ASSET.CURRENT.BANK.CBA**.
 
-All accounts are formed from
-one of five top level classes;
+All transaction accounts are formed from
+one of five top level classes, (if you are requiring properly drawn up financial statements);
 
 * **EXPENSE** - An expense account
 * **INCOME** - An income account
@@ -80,34 +79,34 @@ As to the journal file itself other information can be provided apart from trans
 If a line starts with one or more _#_ characters the whole line is a comment;
 
 ```
-2010 Aug 31,       ESA.INT,        ESAVER,      62.41, # ESaver Interest
+2010-Aug-31       ESA.INT        ESAVER      62.41 # eSaver Interest
 ##
 ## September
 ##
-2010 Sep 01,          CASH,  FARM.EXPENSE,     64.90, # Agency fees
+2010-Sep-01       CASH     FARM.EXPENSE     64.90 # Agency fees
 ```
 
 # State Records #
 
 Transactions and comments are the bulk of a journal file but other types of data are needed to complete a set of
-accounts, these include _state records_ which is the internal format _Minus Plus_ uses to write out its internal state
-in output _state files_; which can be used to record a set of accounts without the need of processing the
+accounts, these include _state records_ which use the format _Minus Plus_ uses to write out its internal state
+in output _state files_; these can be used to record a set of accounts without the need of processing the
 journal files (typically this is quicker). Whilst not designed as a data input format it is useful
-to set certain fixed properties; such as a journal title, the location of documents linked to transactions and so on.
+to set certain properties and variables; such as a journal title, the location of documents linked to transactions and so on.
 
 
 ```
 ## KSH Journal
 ##
 ## Documents are stored in the following folder - link with [file-name]
-<<, Document_Protocol, file://,>>
-<<, Document_Root, /Users/me/CloudStation/Projects/Accounts/KSH Documents/,>>
-<<, Journal_Title, KSH Pty Ltd,>>
-<<, Journal_Currency, AUD,>>
-<<, Journal_Type, PTY,>>
+<< Document_Protocol, file:// >>
+<< Document_Root "/Users/me/CloudStation/Projects/Accounts/KSH Documents/" >>
+<< Journal_Title "KSH Pty Ltd" >>
+<< Journal_Currency AUD >>
+<< Journal_Type PTY >>
 ##
 ```
-
+If a variable value contains white space then enclose it in double quotes _"Variable Name with White Space"_.
 An important variable is the _Journal Type_, because this greatly effects the tax treatment of the accounts.
 Possible values are
 
@@ -234,6 +233,7 @@ class names are
 
 * **ASSET.CAPITAL** - an asset subject to capital gains (and by definition not a current asset). These are unitized assets
 * **ASSET.FIXED** - a depreciating asset - so not subject to capital gains. These are unitized assets.
+* **ASSET.CURRENCY** - an asset in a specified currency - used for foreign exchange transactions
 
 * **LIABILITY.CURRENT** - a current liability
 * **LIABILITY.TERM** - A liability with a fixed term, such as a loan, again if the term is within twelve months this will be treated as a current liability in financial statements
