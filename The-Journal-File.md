@@ -230,8 +230,8 @@ Taxes levies and offsets processed by _Minus Plus_
 * **Tax_Bands[Carry]** Tax offsets which can be carried forward
 * **Tax_Bands[No_Carry]** Tax offsets which cannot be carried forward
 
-An example of a *Tax_Bands* definition for individual Australian tax payers from
-the year 2011 onwards.
+An detailed example of a *Tax_Bands* definition for individual Australian tax payers from
+the year 2011 onwards is [found here](https://github.com/oycar/minus-plus/wiki/Tax_Bands)
 
 ```
 ## Tax offsets are treated as tax bands too
