@@ -74,7 +74,7 @@ More options are available however,
 If not specified the default report toggles are **-BCOT**.
 
 Reports are written to the the standard error stream, so here are some example commands
-```
+
 # Write default reports to all_reports.txt, default output listing to all.txt in
 # the named folders; use the specified data file for prices and ex-dividend dates
 mpx Data/latest_data.mpxd Journals/*.jrn > Listings/all.txt 2> Reports/all_reports.txt
