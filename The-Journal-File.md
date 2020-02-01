@@ -315,6 +315,16 @@ and can then be passed directly to _Minus Plus_ for import.
 %%
 ```
 
+One special case is when values to be imported are the *reciprocal* of the desired quantity.
+An example of this occurring  when exchange rates are mported, since whereas a security price
+of (say) *$5* implies one unit of the security costs *$5*, an exchange rate of *5* implies
+that the foreign currency has a value, (or price), of *$0.20*. To deal with this define
+the variable **Is_Reciprocal** to be logically *TRUE*.
+```
+## Read reciprocal values
+<< Is_Reciprocal 1 >>
+```
+
 Data imported will be merged with any already available data values
 and can be recorded either in a *state file* which records the
 whole state of the accounts; eg
