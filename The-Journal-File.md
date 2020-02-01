@@ -137,6 +137,7 @@ Consider as a toy example the following minimalistic journal file
 ## Fund Type
 << Journal_Type IND >>
 
+
 ## Before actual transactions start we need to use START_JOURNAL
 ## It needs to include a start date within the first financial year of the journal
 2016-Jul-01 START_JOURNAL
