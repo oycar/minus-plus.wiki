@@ -1,46 +1,101 @@
 # Transaction Records #
 
-The main input file is the _journal_ consisting of lines of text where typically lines describe transactions; for example a simple transaction is
+The main input file is the _journal_ consisting of lines of text where each line describes a transaction; for example a simple transaction is
 
 ```
 2018-Jun-01           CBA     BANK.FEES          10.00 # CBA Fees
 ```
 
-So each transaction consists of a single line of text fields separated by white space characters.  The first field records the date in one of the several supported [formats](https://github.com/oycar/minus-plus/wiki/Date-Format).
+Thus each transaction consists of a single line of text fields separated by white space characters.  The first field records the date in one of the several supported [formats](https://github.com/oycar/minus-plus/wiki/Date-Format).
+The most unambiguous formats use a month name or abbreviation _2018-Jun-01_; ISO 8601 (_2018-06-01_) and other styles work too though.
 Normally the next two fields record a credit account (from which money is paid out) and a debit account; which receives the payment. The next field is the amount transacted
 (which in the above example is _$10.00_), with a final optional comment indicated by a _#_ symbol. So the above transaction records that _$10_ was
 paid in bank fees from an account with the short name **CBA**  on June 1st, 2018. The comment indicated by the _#_ character will be interpreted as a single field despite containing white space characters.
+Each transaction must be recorded in chronological order, although multiple transactions can occur on the same date. _Minus Plus_ does not routinely care
+about the exact time of day each transaction occurs, so treats them all as occurring at noon.
 
-_Minus Plus_ creates accounts on  the fly when first encountered using their full name to decide which type of
-account each is. The naming system is hierarchical with a dotted _class name_ followed by a colon and a unique
-_leaf name_. On subsequent uses the leaf name alone can be used to identify the account.
-There is much freedom in naming accounts, but, if accounts suitable for tax or financial reporting are required certain rules need to be followed for account names.
+In keeping accounts names are important. Now _Minus Plus_ creates accounts on the fly when they are first encountered; any unique name will do.
+So for example
+```
+2017-May-05 POCKET.MONEY MY.PIGGY.BANK 1.50 # Pay $1.50 from my pocket money to my piggy bank
+```
+is ok. (But to use it you have to turn off strict name checking with  *mpx -n*.)
 
-To be clear you can use arbitrary names, for example MY.PIGGY.BANK, and so the following transaction
-is legitimate
+But _Minus Plus_ cannot prepare accounts without knowing whether an account is asset or a liability, income or expense, taxable
+or not and so on. To accomplish this a hierarchical naming system is used. When an account is encountered for the first time the
+full hierarchical name is given, allowing _Minus Plus_ to determine whether an account is:
+
+* **ASSET** - An asset account
+* **EQUITY** - An equity account
+* **EXPENSE** - An expense account
+* **INCOME** - An income account
+* **LIABILITY** - A liability account
+
+Returning to the above example  we could write
 ```
-2017-May-05 POCKET.MONEY MY.PIGGY.BANK 1.50 # Pay $1.50 from my pocket money to my piggy bank 
+ 2017-May-05 INCOME:POCKET.MONEY ASSET:MY.PIGGY.BANK 1.50 # Pay $1.50 from pocket money to my piggy bank
 ```
-_but_ if you want _Minus Plus_ to process this nicely in the financial records you might want to use 
+So now _Minus Plus_ knows that **POCKET.MONEY** is income; and **MY.PIGGY.BANK** is an asset.
+Furthermore since money flows from left to right we would have the **POCKET.MONEY** balance is -$1.50
+and the **MY.PIGGY.BANK** balance is $1.50. Since all accounts are paired in each transaction provided
+only the above classes are used the following form of the accounting equation will always be true;
 ```
- 2017-May-05 INCOME:POCKET.MONEY ASSET.CURRENT:MY.PIGGY.BANK 1.50 # Pay $1.50 from pocket money to my piggy bank 
+ASSET + LIABILITY + INCOME + EXPENSE + EQUITY = 0
 ```
-instead. Furthermore if taxable income is a concern 
+
+_Minus Plus_ will not enforce the ordering of accounts within a transaction but usually
+assets and expenses are positive, and income, liability and equity are negative in _Minus Plus_, so
+the most common transactions will be of the general form
 ```
- 2017-May-05 INCOME.EXEMPT:POCKET.MONEY ASSET.CURRENT:MY.PIGGY.BANK 1.50 # Pay $1.50 from my pocket money to my piggy bank 
+DATE INCOME    ASSET     X  # Receive Income X in ASSET (Increase balance of ASSET)
+DATE ASSET     EXPENSE   X  # Pay Expense X from ASSET  (Decrease balance of ASSET)
+DATE LIABILITY ASSET     X  # Incur extra Liability by increasing balance of ASSET
+DATE LIABILITY EXPENSE   X  # Incur extra Liability by paying an Expense X
+DATE INCOME    LIABILITY X  # Reduce Liability by receiving Income X
 ```
-is even better. After this initial first declaration you can just go ahead and use  the initial form subsequently; 
+
+We saw above that a full name is separated into two portions by a colon _:_, the first
+part is the _class-name_; the second part is  the _leaf-name_. Either (or both) can be broken
+down into  meaningful components using dots (periods or full-stops) to divide them. Once a name
+is defined it can be referred to subsequently using the _leaf-name_ alone; but this means that the
+_leaf-name_ must be unique. So a subsequent transaction from the **MY.PIGGY.BANK** might be written
 ```
-2017-May-07 POCKET.MONEY MY.PIGGY.BANK 3.00 # Another $3 for my piggy bank 
-2017-May-10 MY.PIGGY.BANK EXPENSE.NON-DEDUCTIBLE:SNACKS 1.00 # use $1 for snacks - newly declared as an EXPENSE
-2017-May-11 MY.PIGGY.BANK SNACKS 1.00 # And again - now SNACKS is declared I can use it in the short form 
+ 2017-May-12 POCKET.MONEY MY.PIGGY.BANK 1.50 # Pay $1.50 more pocket money to my piggy bank
 ```
-and still print out statements and reports.
+This is in fact the same as the very first example - but now _Minus Plus_ knows some facts
+about the accounts and can keep tabs accurately.
+
+# Types of Accounts #
 
 
+To keep detailed accounts accounts need class names more descriptive than simply **ASSET**, **EXPENSE** and so on.
+Some useful ones to consider immediately are
 
-Example bank account names might be as follows:
+* **ASSET.CURRENT** - A current asset, typically one that is liquid or will be liquid within one year.
+* **ASSET.TERM**    - An asset with a fixed term, (e.g. a term deposit). If the term is less than one
+year this will be treated as current
+* **ASSET.CAPITAL** - A capital asset, which by definition is subject to capital gains tax, e.g. shares, units in trusts and so on.
+* **ASSET.FIXED** - A fixed asset, which can be depreciated
+* **ASSET.CURRENCY** - a current asset in a specified currency - used for foreign exchange transactions
 
+* **LIABILITY.CURRENT** - A current liability (eg an on call loan)
+* **LIABILITY.TERM** - A fixed term liability (which could be current if due within one year)
+
+* **INCOME.EXEMPT** - income exempt of tax
+* **INCOME.DIVIDEND** - A dividend payment; subject to dividend qualification rules
+* **INCOME.DISTRIBUTION** - identifying income as a trust distribution
+* **INCOME.FOREIGN** - foreign sourced income
+
+* **EXPENSE.NON-DEDUCTIBLE** - a non deductible expense
+* **EXPENSE.DIVIDEND** - A dividend paid by a company
+
+
+The above names have significance in how accounts are drawn up and tax computed; other components can be used
+in order to make accounts easier to read or collect similar terms together, but they would not impact the
+calculation of taxes or other financial statements apart from formatting.
+
+For example a class of current account might be those used to identify bank accounts; the following
+would all be valid for the purpose, differing only in presentation of final accounts.
 ```
 # CLASS.NAME:LEAF.NAME
 #_________________
@@ -49,29 +104,6 @@ ASSET.CURRENT.BANK:CBA
 ASSET.CURRENT.BANK.CUA:SAVINGS.CUA
 ```
 
-At the very least a bank account must have the leading components _class name_ **_ASSET.CURRENT_**; this means it is has top
-level class **_ASSET_** and is a current asset, i.e. is liquid or able to be liquid within one year.
-The leaf name must be unique and is the identifying name in later references to the account. The _class name_
-can have more than the minimum **ASSET.CURRENT**
-components; when financial statements are drawn up sub-headings will correspond to the
-final component of the class name; so a good option for the class
-name is **ASSET.CURRENT.BANK**; if there are many accounts
-they could be further sub-classified; by bank for example **ASSET.CURRENT.BANK.CBA**.
-
-All transaction accounts are formed from
-one of five top level classes, (if you are requiring properly drawn up financial statements);
-
-* **EXPENSE** - An expense account
-* **INCOME** - An income account
-* **LIABILITY** - A liability account
-* **ASSET** - An asset account
-* **EQUITY** - An equity account
-
-and these accounts are balanced using the
-accounting equation
-```
-ASSET  = LIABILITY + INCOME + EXPENSE + EQUITY
-```
 
 # Comment Records #
 
@@ -86,27 +118,161 @@ If a line starts with one or more _#_ characters the whole line is a comment;
 2010-Sep-01       CASH     FARM.EXPENSE     64.90 # Agency fees
 ```
 
-# State Records #
+And similarly one or more _#_ characters later on the line indicate that the rest of the line is a comment.
 
-Transactions and comments are the bulk of a journal file but other types of data are needed to complete a set of
-accounts, these include _state records_ which use the format _Minus Plus_ uses to write out its internal state
-in output _state files_; these can be used to record a set of accounts without the need of processing the
-journal files (typically this is quicker). Whilst not designed as a data input format it is useful
-to set certain properties and variables; such as a journal title, the location of documents linked to transactions and so on.
+# State Files #
 
+
+Transactions and comments are the bulk of a journal file but other data are needed to complete a set of
+accounts, examples of such data would be security prices, ex-dividend dates, exchange rates, tax rates
+and so on. A useful way to communicate these data to _Minus Plus_ is to employ the same format
+that can be used to record a set of processed accounts to a data file. Such data files are called
+_state files_ since they record the state of the accounts at each time.  
+
+Consider as a toy example the following minimalistic journal file
+```
+## This is a toy example
+<< Journal_Title "Toy Example" >>
+
+## Fund Type
+<< Journal_Type IND >>
+
+## Before actual transactions start we need to use START_JOURNAL
+## It needs to include a start date within the first financial year of the journal
+2016-Jul-01 START_JOURNAL
+2017-May-05 INCOME:POCKET.MONEY ASSET:MY.PIGGY.BANK 1.50 # Pay $1.50 from pocket money to my piggy bank
+2017-May-12 POCKET.MONEY MY.PIGGY.BANK 1.50 # Pay $1.50 more pocket money to my piggy bank
+```
+
+Some options for using mpx with  this are
+```
+# Process the toy example producing a transaction listing, an operating statement and a balance of accounts
+$ mpx -OB Journals/toy-example.jrn
+...
+# Produce a state-file with the -w option
+$ mpx -w State-Files/toy-state.mpxd Journals/toy-example.jrn
+
+# Use the state-file to produce an operating statement and a balance of accounts
+$ mpx -OB State-Files/toy-state.mpxd
+```
+
+So state files save a recording of the accounts and can be used to obtain financial
+reports without reprocessing the whole set of journals, they can  also be used to
+store extra data such as security prices, exchange rates and so on. Finally
+subsequent journals covering a later period can be appended to the state file
+allowing long and complex journals to be processed incrementally;
+```
+# Append a new journal file to an existing state file
+$ mpx -OB State-Files/toy-state.mpxd Journals/new-toy-example.jrn
+...
+```
+
+# State Record Syntax #
+
+The state file is just a text file and can be examined (and edited) in any text editor.
+It consists of a list of *state records* each one of which is made up of one or more lines of text enclosed by matching pairs
+of doubled angle brackets, such as
+```
+<< Journal_Title "KSH Pty Ltd" >>
+```
+This is a simple example, it defines the scalar variable *Journal_Title* to be *KSH Pty Ltd*.
+The double quotes allow enclosed white spaces to be part of the title. State records can
+record either scalar or array (vector) variables. The following _Minus Plus_
+formatted block demonstrates their format and usage.
+
+```
+## State-Records
+## A scalar a, a = 0.3
+<< a 0.3 >>
+
+## A vector
+## A[1] = 0.3
+## A[2] = 0.4
+## A[3]["key"] = "chess"
+<< A
+ 1 0.3
+ 2 0.4
+ 3 key chess >>
+
+## Alternative format for vector
+## B["key"] = "value"
+<< B key value >>
+
+## A vector
+## A[0][1] = 1.0
+## A[0][2] = 0.9
+## A[3][4] = 0.2
+## The ^ symbol is a short hand indicating the previous line's key is repeated
+<< A
+0 1 1.0
+^ 2 0.9
+3 4 0.2 >>
+```
+
+If a key or value can be interpreted as a date it will be, otherwise its
+literal value will be used. This implies that date formats must
+be distinguishable from pure numbers, so formats like
+*YYYYMMDD* are not suitable.
+
+```
+## Interpret the first key as a date if possible
+<< A
+2019-Mar-17 1 3.2
+   ^        2 4.8
+   ^        3 0.8 >>
+```
+
+A value can be adjusted by adding or subtracting the given value field;
+so *+=* adds the specified value to the stored value, *-=* subtracts the
+specified value.
+
+```
+## Adjusting a value
+## A[4][2] += 0.3
+## Before A[4][2] = 0.1
+## After  A[4][2] = 0.4
+<< A +=
+4 2 0.3 >>
+
+## Adjust an entire column of an array
+## B[1][...] -= 0.2
+<< B -=
+1  12  0.2
+^  14  0.2
+^  77  0.2 >>
+```
+
+Finally an array can be cleared to empty by simply specifying the name alone,
+and similarly a scalar set to be *NIL* by specifying its name alone.
+```
+## Clear array A
+<< A >>
+
+## Set scalar a to be NIL
+<< a >>
+```
+
+A useful role for
+_state records_ is to define quantities such as asset prices, exchange rates, ex-dividend dates or other relevant properties
+such as tax rates, levies, tax offsets and so on. In fact some variables are useful enough to be routinely defined at the beginning of the journal file,
+or, alternatively in a [header file](https://github.com/oycar/minus-plus/wiki/_example_header.jrn) that prepends the journal file.
+
+Some variables which can be defined in  the header of a journal file are given below
 
 ```
 ## KSH Journal
 ##
 ## Documents are stored in the following folder - link with [file-name]
-<< Document_Protocol, file:// >>
+<< Document_Protocol file:// >>
 << Document_Root "/Users/me/CloudStation/Projects/Accounts/KSH Documents/" >>
 << Journal_Title "KSH Pty Ltd" >>
 << Journal_Currency AUD >>
 << Journal_Type PTY >>
 ##
 ```
-If a variable value contains white space then enclose it in double quotes _"Variable Name with White Space"_.
+Make sure the enclosing '<<' and '>>' angle brackets are separated from other
+text fields by white space characters.
+
 An important variable is the _Journal Type_, because this greatly effects the tax treatment of the accounts.
 Possible values are
 
@@ -118,143 +284,213 @@ Possible values are
 Documents are useful to record transactions, and a _Minus Plus_ provides shorthands for standardized document
 file names; if these are placed in the folder specified by **Document_Root** a hyperlink using the
 protocol specified by **Document_Protocol** will be appended to the comments on the output
-listing.
+listing. Note that if a variable value contains white space then enclose it in double quotes _"Variable Name with White Space"_.
+
+
+More complex entries specifying time varying quantities (such as tax bands, rates and levies) can  be provided.
+This is done using the *Tax_Bands* array variable;
+the income tax rate, the available tax offsets and  the medicare levy for individual Australian taxpayers
+from 2011 until 2019. The *Tax Bands* array has basic structure
+
+* **Tax_Bands[Tax_Type][Type_Name][Date][Lower Threshold] = Fractional Rate**
+
+Taxes levies and offsets processed by _Minus Plus_
+
+* **Tax_Bands[Tax]** Usually only *Income Tax*
+* **Tax_Bands[Levy]** Supplementary levies, eg in Australia *Medicare Levy*
+* **Tax_Bands[Refundable]** Refundable tax offsets
+* **Tax_Bands[Carry]** Tax offsets which can be carried forward
+* **Tax_Bands[No_Carry]** Tax offsets which cannot be carried forward
+
+An example of a *Tax_Bands* definition for individual Australian tax payers from
+the year 2011 onwards.
+
+```
+## Tax offsets are treated as tax bands too
+## Income Tax is a Banded Tax
+<< Tax_Bands
+Tax Income_Tax 2011-Jul-01 0   0
+^ ^ ^    6000 0.15
+^ ^ ^  37000 0.30
+^ ^ ^   80000 0.37
+^ ^ ^  180000 0.45
+^ ^ 2012-Jul-01 0 0
+^ ^ ^   18200 0.19
+^ ^ ^   37000 0.325
+^ ^ ^   80000 0.37
+^ ^ ^  180000 0.45
+^ ^ 2013-Jul-01 0  0
+^ ^ ^   18200 0.19
+^ ^ ^   37000 0.325
+^ ^ ^   80000 0.37
+^ ^ ^  180000 0.47
+^ ^ 2016-Jul-01 0   0
+^ ^ ^   18200 0.19
+^ ^ ^   37000 0.325
+^ ^ ^   80000 0.37
+^ ^ ^  180000 0.45
+^ ^ 2017-Jul-01 0   0
+^ ^ ^   18200 0.19
+^ ^ ^   37000 0.325
+^ ^ ^   87000 0.37
+^ ^ ^  180000 0.45
+^ ^ 2018-Jul-01 0   0
+^ ^ ^   18200 0.19
+^ ^ ^   37000 0.325
+^ ^ ^   90000 0.37
+^ ^ ^  180000 0.45
+>>
+
+## Medicare Levy is really just a modified tax band
+##
+<< Tax_Bands
+Levy Medicare_Levy 2011-Jul-01 0         0
+^ ^ ^ 19404  0.10
+^ ^ ^ 22828  0.015
+^ ^ 2012-Jul-01 0         0
+^ ^ ^ 20542  0.10
+^ ^ ^ 24167  0.015
+^ ^ 2014-Jul-01 0         0
+^ ^ ^ 20896  0.10
+^ ^ ^ 26120  0.02
+^ ^ 2015-Jul-01 0         0
+^ ^ ^ 21335  0.10
+^ ^ ^ 26668  0.015
+^ ^ 2016-Jul-01 0         0
+^ ^ ^ 21655  0.10
+^ ^ ^ 27068  0.015
+^ ^ 2017-Jul-01 0         0
+^ ^ ^ 21980  0.10
+^ ^ ^ 27475  0.02
+^ ^ 2018-Jul-01 0         0
+^ ^ ^ 22398  0.10
+^ ^ ^ 27997  0.015 >>
+
+
+## No Carry Offsets cannot be carried forward to another tax year
+<< Tax_Bands
+No_Carry Low_Income_Offset 2011-Jul-01      0    0
+^ ^ ^  6000    0.15
+^ ^ ^ 16000    0
+^ ^ ^ 30000   -0.04
+^ ^ ^ 67500    0
+^ ^ 2012-Jul-01      0    0
+^ ^ ^ 18200 0.19
+^ ^ ^ 20542.1054 -0.015
+^ ^ ^ 37000 0
+^ ^ ^ 66666.6667 0
+>>
+
+## New Middle income offset (planned to run from 2018-2022)
+
+<< Tax_Bands
+No_Carry Middle_Income_Offset 2018-Jul-01      0    0
+^ ^ ^ 18200       0.19
+^ ^ ^ 19542.1053  0
+^ ^ ^ 37000       0.075
+^ ^ ^ 48000       0
+^ ^ ^ 90000      -0.03
+^ ^ ^ 126000      0.0
+>>
+```
 
 # Control Records #
 
-Apart from _state_records_ more fine control of how *Minus Plus* operates can be obtained with _control records_. Unlike
-_state_records_ these can either interrogate or modify the accounts or set time varying properties like taxation rates
-and levies. They can also indicate share splits, share merges and asset name changes.
+Control records are just a modified transaction which are used to
+check the balance of an account, or the number of units held, or to
+set the price of a security, or to perform share splits, share merges or
+change share codes.
 
-
-
-For an  individual tax payer tax rates, levies and offsets are quite complex and can vary from year to year.
-For example here they are for financial year 2018, (i.e 2017-2018) in Australia.
-
+So their syntax is as follows
 ```
-## An individual
-#
-##
-## Tax Rates (2018)
-## Defined using control records - which can set values which can be time varying 
-## For example inidividual tax bands 
-## Tax Bands are defined as (Rate, Threshold) pairs, if a threshold is missing
-## it defaults to zero;  
-##         Tax Bands            1st Band  1st Threshold 2nd Band  2nd Threshold 3rd Band  3rd Threshold  4th Band  4th Threshold 5th Band  5th Threshold
-#_______________________________________________________________________________________________________________________________________________________
-SET_BANDS, Tax_Bands,               0,          0,         0.19,      18200,      0.325,    37000,        0.370,       87000,      0.450,      180000
-SET_BANDS, Low_Income_Offset,       0,          0,         0.19,      18200,      0,        20542.1054,  -0.015,       37000,      0,           66666.6667
-SET_BANDS, Medicare_Levy,           0,          0,         0.10,      21980,      0.02,     27475
+## Check an account balance
+2008-03-21 CHECK BALANCE ESAVER 29378.10 # Check that the balance of the eSaver account is $29378.10
+
+## Set a security price
+2008-06-30 SET PRICE BENPA.ASX 88.00 # Set the price of an asset
+
+## Set a value to cost
+2008-06-30 SET VALUE AMEYS.990  0    # Set the value of a capital asset to cost 484906.8500 - if you need to set it to zero set the price instead
+
+## Check units held
+2008-09-01 CHECK UNITS ABC.ASX 1000  # Check that 1000 units of asset ABC.ASX are held at the specified date 2013-10-22  SPLIT MLT.AX ASSET.CAPITAL.SHARES:MLT.ASX 5
+
+## Share Split
+2013-10-22  SPLIT MLT.AX ASSET.CAPITAL.SHARES:MLT.ASX 5  # Split the shares MLT.AX to a new security MLT.ASX by a factor of 5
+
+## The above SPLIT could be accomplished by using a share MERGE - the two actions are inverses of each other
+2013-10-22  MERGE MLT.AX ASSET.CAPITAL.SHARES:MLT.ASX 0.2  # Split the shares MLT.AX to a new security MLT.ASX by a factor of 1/0.2
+
+## Change a security code/name
+2019-11-28 CHANGE BST.ASX ASSET.CAPITAL.SHARES:ECP.ASX # Change the name of security BST.ASX to the new security ECP.ASX
 ```
 
 # Import Records #
 
+Whilst all data could be defined using state records some would be
+very inconvenient to provide as a control or state record, in particular security price data, historical ex-dividend dates  and exchange rates.
+For example a single pair of security prices using control actions would look like
 
-It was mentioned that security prices are required to allow market valuations; one
-possible use of control records is to set security prices;
 ```
 ## Missing Prices
-SET, PRICE, AB_RRF, 1.9344
-SET, PRICE, AB_ILF, 1.0242
+2019-Jan-03 SET PRICE AB_RRF 1.9344
+2019-Jan-03 SET PRICE AB_ILF 1.0242
 ```
-but whilst this is occasionaly useful this would soon overwhelm the journal file with thousands of lengthy entries. Instead prices
-are best provided using _state record_ format. But this internal format is inconvenient for direct data entry. Therefore
-_Minus Plus_ can import _csv_ data files containing time varying data, (such as security prices).
 
+So yet one more option exists for importing data, which is based on tabulated data typical of that
+available from online brokers and other sources of information.
+For example suppose security prices for a particular asset, e.g. __ASSET.CAPITAL.TRUSTS:AYF.ASX__
+have been obtained from an online broker in a text only format. Each row of data
+contains the date as the first field, (column), and the closing price as the fifth column
+since the data are in *OHLCV* (open-high-low-closing-volume) format. Then the
+security prices on each day for *AYF.ASX* can be imported after setting the following variables
 
 ```
+## This asset is AYF
+<< Asset_Prefix  ASSET.CAPITAL.TRUSTS >>
+<< Asset_Symbol  AYF.ASX >>
+
 ## Import Prices
+<< Import_Array_Name   Price  >>
+
 ## The fields
 ## These are the those needed for the Price import from the CBA (2019 format)
-<<,  Key_Field, 1, >>
-<<, Value_Field, 5, >>
+<<   Key_Field  1  >>
+<<  Value_Field  5  >>
+```
 
-## The key field is a date
-<<, Key_is_Date, 1,>>
-## The value field is not a date
-<<, Value_is_Date ,  0,>>
+The data themselves are surrounded by _%%_ delimiters
+and can then be passed directly to _Minus Plus_ for import.
 
-# These are price data
-<<,Import_Array_Name , Price ,>>
-
-## The above information states that
-## Price['Field 1'] => 'Field 5'
-## And that 'Field 1' is a date field
-
-## This asset is ASSET.CAPITAL.TRUSTS:AYF.ASX
-<<,Asset_Prefix, ASSET.CAPITAL.TRUSTS,>>
-<<,Asset_Symbol, AYF.ASX,>>
-
+```
 ## Provided price data is surrounded by %% symbols
 ## Any date format readable by Minus Plus is ok
-## The above declarations mean that in 
-## each row of data the first column is a date and the array key, and 
+## The above declarations mean that in
+## each row of data the first column is a date and the array key, and
 ## the fifth column is not a date and is the array value, with
-## the array having name Price so that reading the first row 
+## the array having name Price so that reading the first row
 ## would set Price[2019 Oct 28] => 6.20, with other fields being ignored
 %%
-28/10/2019,6.18,6.2,6.18,6.2,0.02,0.32,11409
-25/10/2019,6.18,6.18,6.18,6.18,0.08,1.31,3419
+28/10/2019 6.18 6.2 6.18 6.2 0.02 0.32 11409
+25/10/2019 6.18 6.18 6.18 6.18 0.08 1.31 3419
 %%
 ```
 
-# State Files #
-
-Whilst these data can be used directly it is useful to consolidate data
-into state files. Suppose we have a price file in state file format; _latest_prices.data_
-and a journal file _journal.jrn_, and data downloaded from a data source
-like a broker with price data _price_history.csv_ and a suitable header;
-we can run
+Data imported will be merged with any already available data values
+and can be recorded either in a *state file* which records the
+whole state of the accounts; eg
 ```
-mpx -w new_prices.data -v Price price_history.csv latest_prices.data journal.jrn
+$ mpx -w new_state_file.mpxd Import/import_price_data.txt  State/state_files.mpxd Journal/journal_files.jrn
 ```
-which produces a new updated price file _new_prices.data_. Prices which so not
-correpond to active assets within the journal are not saved. The option *-v Price*
-meant only price data was written to the output state file specified by the *-w* flag.
 
+or a special purpose *state file* recording only the imported data can be generated, so if
+entries were imported into the price array *Price* and the ex-dividend date array *Dividend_Date* then
+the option *-v Price, Dividend_Date* would restrict data recorded to a state-file to those variables only.
+So if only price data were imported these could be combined with existing price data and recorded as
 
-If instead of just prices all data were required in the state file then simply
-omit the *-v* flag
 ```
-mpx -w new_state.data price_history.csv latest_prices.data journal.jrn
+$ mpx -w latest_prices.mpxd -v Price Import/import_price_data.txt  State/state_files.mpxd Journal/journal_files.jrn
 ```
-Now _new_state.data_ contains the entire state file for the journal along with
-price data and is self sufficient. However, unlike the journal files it is
-not easily readable nor editable if changes are desired.
-
-# Types of Accounts #
-
-We noted basic account structure earlier; in order to produce tax and financial
-records accurately some types of account must have certain class names. The important
-class names are
-
-* **ASSET.CURRENT** - a current asset, i.e. a liquid asset or one that will be liquid within twelve months
-* **ASSET.TERM**  - an asset with such a term deposit or loan with a fixed term; note that if the term is within twelve months this will be treated as a current asset in financial statements
-
-* **ASSET.CAPITAL** - an asset subject to capital gains (and by definition not a current asset). These are unitized assets
-* **ASSET.FIXED** - a depreciating asset - so not subject to capital gains. These are unitized assets.
-* **ASSET.CURRENCY** - an asset in a specified currency - used for foreign exchange transactions
-
-* **LIABILITY.CURRENT** - a current liability
-* **LIABILITY.TERM** - A liability with a fixed term, such as a loan, again if the term is within twelve months this will be treated as a current liability in financial statements
-* **LIABILITY.MEMBER** - Accounts used to track the members' interests in a superannuation fund
-* **LIABILITY.MEMBER.STREAM** - A liability supporting a SMSF member's income steam
-
-* **INCOME.CONTRIBUTION** - payments made by SMSF members to the fund
-* **INCOME.EXEMPT** - income exempt of tax
-* **INCOME.DIVIDEND** - A dividend payment; subject to dividend qualification rules
-* **INCOME.DISTRIBUTION** - identifying income as a trust distribution
-* **INCOME.FOREIGN** - foreign sourced income
-
-* **EXPENSE.NON-DEDUCTIBLE** - a non deductible expense
-* **EXPENSE.DIVIDEND** - A dividend paid by a company
-* **EXPENSE.BENEFIT** - A benefit paid by a SMSF to a member
-
-So for example a share holding in a company _BHP_ must commence with the name **ASSET.CAPITAL** and record units bought and sold.
-The rest of the name can be freely chosen; but when financial statements are drawn up the last component of the class name
-will be used as a sub-heading; therefore a descriptive class name could be **ASSET.CAPITAL.SHARES**. This class name should
-then be used for other share holdings if they are to be displayed together in the financial statements. A full name could be
-**ASSET.CAPITAl.SHARES:BHP.ASX** for example.
 
 # Predefined Accounts #
 
@@ -264,16 +500,20 @@ These are
 * **EXPENSE.DEPRECIATION:DEPRECIATION** The depreciation account
 * **INCOME.APPRECIATION:APPRECIATION.SOLD** Appreciation on disposal of a depreciating asset
 * **EXPENSE.DEPRECIATION:DEPRECIATION.SOLD** Depreciation on disposal of a depreciating asset
+* **INCOME.FOREX:FOREX.GAINS** Foreign Exchange gains
+* **EXPENSE.FOREX:FOREX.LOSSES** Foreign Exchange losses
 * **LIABILITY.TAX:TAX** Income tax owed.
-* **LIABILITY.TAX:RESIDUAL** An internal account for error accumulation in tax payments.
-(Accounts transferred from old records might have discrepancies, or rounding errors can accrue. The value of this 
-account is actually equal to any accummulated unpaid or overpaid tax at the beginning of the financial year.)
+
 * **LIABILITY.TAX:TAX.GST** An internal account for recording GST owed
+* **LIABILITY.DEFERRED:DEFERRED.TAX** deferred tax
 * **ASSET.CURRENT.TAX:TAX.WITHOLDING** Withholding tac paid.
 * **ASSET.CURRENT.TAX:TAX.PAYG** Tax installments paid.
+
 * **INCOME.GAINS.REALIZED:GAINS**       Realized capital gains
 * **EXPENSE.LOSSES.REALIZED:LOSSES**    Realized capital losses
 * **EXPENSE.UNREALIZED:MARKET.CHANGES** Unrealized market changes
+
+* **INCOME.GAINS.LONG.SUM:INCOME.LONG** Distributed long capital gains - typically from a managed fund
 
 
 # Linked Accounts #
@@ -286,9 +526,9 @@ be credited to account **INCOME.DIVIDEND:DIV.BHP.ASX** (although their could be 
 components at the end of the class name.) Thus
 
 ```
-## DATE                             CREDIT ACCOUNT               DEBIT ACCOUNT      AMOUNT        FRANKING CREDIT EX-DIVIDEND DATE   STATEMENT   COMMENTS
+## DATE                         CREDIT ACCOUNT               DEBIT ACCOUNT      AMOUNT      FRANKING CREDIT EX-DIVIDEND DATE  STATEMENT   COMMENTS
 ##___________________________________________________________________________________________________________________________________________________________________________________________________
-2008 Mar 18,          INCOME.DIVIDEND:DIV.BHP.ASX,                    CASH,         663.02,         284.15,          2008 Feb 25,       [D],     # BHP 356th Dividend
+2008-Mar-18            INCOME.DIVIDEND:DIV.BHP.ASX                 CASH         663.02          284.15         2008-Feb-25       [D]     # BHP 356th Dividend
 ##
 ```
 
@@ -299,7 +539,7 @@ are
 
 * **INCOME.DISTRIBUTION** _DIST.LEAF.NAME_
 * **INCOME.DIVIDEND**     _DIV.LEAF.NAME_
-* **INCOME.FOREIGN**      _FOR.LEAF.NAME_
+* **INCOME.FOREIGN**      _FOR.LEAF.NAME_   These are not foreign exchange gains but rather income distributed or earned from a foreign source
 * **INCOME.GAINS.NET**    _GAINS.LEAF.NAME_
 
 The last _GAINS_ linkage is used explicitly only for distributed net capital gains from a managed fund or trust.
@@ -315,30 +555,39 @@ initial financial year
 
 ```
 ## Set the financial year to that starting on 2007 Jul 01 and start processing the transactions - this
-## Should be the financial year present. A date apart from Jul 01 can be used, but the that becomes 
+## Should be the financial year present. A date apart from Jul 01 can be used, but the that becomes
 ## the start of the financial year  
 
-START_JOURNAL, 2007 Jul 01
+2007-Jul-01 START_JOURNAL
 ```
 
 The _example.jrn_ file gives a short example of a journal file; it begins like this:
 
 ```
-2008 Jan 21, INCOME.CONTRIBUTION.TAXABLE:WILKINS.CON,  ASSET.CURRENT.BANK:CASH,          10.00,               # Contribution
-2008 Feb 08,                                    CASH,  EXPENSE.GENERAL:BANK.FEES,        10.00,               # Bank Fees
-2008 Feb 20,                             WILKINS.CON,  ASSET.CURRENT.BANK:ANZ,           55.50,               # Contribution
-2008 Feb 20,   INCOME.CONTRIBUTION.TAX-FREE:EMMA.NON,  ANZ,                           80320.44,               # Contribution
-2008 Feb 20,                                     ANZ,  ASSET.CAPITAL.SHARES:BHP.ASX,  80370.44,  2076, 50.00, # BHP Shares Initial Investment
+##
+## A SMSF can receive concessional (taxable) or non-concessional (tax-free) contributions
+## which need to be assigned to a specific member. So  INCOME.CONTRIBUTION.TAXABLE:WILKINS.CON
+## is a taxable contribution to Wilkins; INCOME.CONTRIBUTION.TAX-FREE:EMMA.NON is a
+## tax-free contribution to Emma.
+
+
+##
+## DATE                  CREDIT ACCOUNT                                  DEBIT ACCOUNT            AMOUNT      COMMENTS
+##__________________________________________________________________________________________________________________________________________
+2008-Jan-21 INCOME.CONTRIBUTION.TAXABLE:WILKINS.CON              ASSET.CURRENT.BANK:CASH          10.00 # Contribution
+2008-Feb-08                                    CASH            EXPENSE.GENERAL:BANK.FEES          10.00 # Bank Fees
+2008-Feb-20                             WILKINS.CON               ASSET.CURRENT.BANK:ANZ          55.50 # Contribution
+2008-Feb-20 INCOME.CONTRIBUTION.TAX-FREE:EMMA.NON                                    ANZ       80320.44 # Contribution
 ```
 
 The entries are lengthy because at the beginning almost every account is new. Later things become more concise;
 ```
-2008 May 21,                       CASH,  ESAVER,     190.00,   # Transfer to ESAVER
-2008 May 31,                    ESA.INT,  ESAVER,    1557.40,   # Interest (ESaver)
-2008 Jun 06,                  EMMA.WORK,   CASH,    14022.36,   # Employer Contribution
-2008 Jun 07,                       CASH,  ESAVER,   14023.00,   # Transfer to ESAVER
-2008 Jun 12, INCOME.INTEREST:TERM00.INT,  ESAVER,    1314.47,   # Interest (CUA Term Deposit)
-2008 Jun 12,                 TERM00.CUA,  ESAVER,   70000.00,   # Close term deposit
+2008-May-09                            EMMA.WORK                                 CASH       14183.06 # Employer Contribution
+2008-May-10                                 CASH                               ESAVER       14200.00 # Transfer to ESAVER
+2008-May-12                          WILKINS.NON                               ESAVER       37500.00 # Contribution
+2008-May-12                          WILKINS.CON                               ESAVER       12500.00 # Contribution
+2008-May-12                                 CASH                               ESAVER          23.88 # Transfer to ESAVER
+2008-May-12                                 CASH                               ESAVER      318539.01 # Transfer to ESAVER
 ```
 
 The _example.jrn_ journal file along with the example header *_example_header.jrn* and the example data file _latest_data.mpxd_
@@ -375,55 +624,146 @@ this _mpx -xBMOT_ would yield four reports, with extra detail where possible.
 
 ## Some Example Reports
 
-The provided example is quite simple; here are some more complex reports
+The provided example is quite simple but it does yield an example of foreign exchange
+gains and losses; (reported as part of the realized gains with the *-C* option).
+
+```
+What The Dickens Super Fund
+Capital Gains Report for Period Ending 2008 Jun 30
+        ____________________________________________
+	   Accounting Capital Gains =>        267.05
+	  Accounting Capital Losses =>          0.00
+        ____________________________________________
+	      Net Accounting Gains  =>        267.05
+
+	Adjusted Gains
+
+	        Long Adjusted Gains =>          0.00
+	       Short Adjusted Gains =>        267.05
+
+	       Long Adjusted Losses =>          0.00
+	      Short Adjusted Losses =>          0.00
+
+
+	Capital Gains Before Application of Losses or Discounts
+
+	        Total Capital Gains =>        267.05
+        ____________________________________________
+
+After Application of Long Losses
+	                 Long Gains =>          0.00
+	                Long Losses =>          0.00
+        ____________________________________________
+
+After Application of Short Losses
+	                Short Gains =>        267.05
+	               Short Losses =>          0.00
+        ____________________________________________
+	        Net Adjusted Gains  =>        267.05
+	              Taxable Gains =>        267.05
+        ____________________________________________
+
+
+What The Dickens Super Fund
+Realized Capital Gains Report for Period Ending 2008 Jun 30
+          Asset      Units           Cost        From           To         Price         Proceeds       Reduced       Adjusted      Accounting      Type            Taxable
+      ______________________________________________________________________________________________________________________________________________________________________
+       IAGPB.ASX     150.000      14,700.00  2008 Mar 13   2008 Jun 16      100.00      15,000.00      14,732.95      14,732.95         267.05    Short Gains         267.05
+      ______________________________________________________________________________________________________________________________________________________________________
+          Totals                  14,700.00                                             15,000.00      14,732.95      14,732.95         267.05    Short Gains         267.05
+
+What The Dickens Super Fund
+Realized Foreign Exchange Gains Report for Period Ending 2008 Jun 30
+          Asset      Units           Cost        From           To         Price         Proceeds       Reduced       Adjusted      Accounting      Type            Taxable
+      ______________________________________________________________________________________________________________________________________________________________________
+             USD     500.000         536.60  2008 May 02   2008 Jun 02        1.05         525.10         536.60         536.60         (11.50)   Short Losses        (11.50)
+         GBP.CBA    7236.000      15,346.77  2008 May 02   2008 May 06        2.09      15,112.78      15,346.77      15,346.77        (233.98)   Short Losses       (233.98)
+      ______________________________________________________________________________________________________________________________________________________________________
+          Totals                  15,883.36                                             15,637.88      15,883.36      15,883.36        (245.48)   Short Losses       (245.48)
+```
+
+Although computed with the capital gains foreign exchange gains and losses are allocated to the revenue account for tax purposes:
+```
+Expenses
+General Expenses
+               GENERAL
+	               BANK.FEES                10.00                       0.00
+	                   ADMIN               374.00                       0.00
+        _________________________________________________________________________
+	                 General               384.00
+                 FOREX
+	            FOREX.LOSSES               245.48                       0.00
+        _________________________________________________________________________
+	                   Forex               245.48
+        _________________________________________________________________________
+	        Total Expenses                 629.48                       0.00
+        _________________________________________________________________________
+
+
+        _________________________________________________________________________
+	 Total of All Expenses                 629.48                       0.00
+        _________________________________________________________________________
+
+```
+
+Here are some more complex reports from other journals
 
 **A Dividend Qualification Report** showing one non fully qualified payment
+(To be qualified a dividend must relate to shares held at risk for at least 45 days
+before or after the ex-dividend date.) When multiple parcels of shares are held
+they need to be considered in a last-in-first-out basis. Franking credits may not
+be claimed on unqualified shares in Australia.
+
 ```
-Dividends
-      Asset   Ex-Div Date Eligible Units   Payment Date      Qualified    % Qualified       Payment
-     _______________________________________________________________________________________________
-     WLE.ASX  2018 Apr 12    31667.000      2018 Apr 27      31667.000       100.00          791.68
-     WLE.ASX  2017 Nov 23    31667.000      2017 Dec 06      31667.000       100.00          633.34
-   WHFPB.ASX  2018 May 23      191.000      2018 Jun 12        191.000       100.00          668.50
-   WHFPB.ASX  2017 Nov 24      191.000      2017 Dec 12        191.000       100.00          668.50
-     WHF.ASX  2018 May 23     6710.000      2018 Jun 12       6710.000       100.00          603.90
-     WHF.ASX  2017 Nov 24     6710.000      2017 Dec 12       6710.000       100.00          587.12
-     WAA.ASX  2018 Apr 12    58500.000      2018 Apr 27      58500.000       100.00        1,667.25
-     WAA.ASX  2017 Oct 17    42500.000      2017 Oct 27      42500.000       100.00        1,168.75
-     TLS.ASX  2018 Feb 28     8000.000      2018 Mar 29       8000.000       100.00          880.00
-     TGG.ASX  2017 Sep 07    40000.000      2017 Sep 22      40000.000       100.00        1,800.00
-     MQG.ASX  2017 Nov 07      154.000      2017 Dec 13        154.000       100.00          315.70
-     MQG.ASX  2017 May 16      154.000      2017 Jul 03        154.000       100.00          431.20
-     MLT.ASX  2018 Feb 14    14121.000      2018 Mar 01      14121.000       100.00        1,242.65
-     MLT.ASX  2017 Aug 10    10700.000      2017 Sep 05      10700.000       100.00        1,070.00
-     FSI.ASX  2018 Feb 26    28000.000      2018 Mar 13      28000.000       100.00        1,050.00
-     FSI.ASX  2017 Aug 17    28000.000      2017 Sep 13      28000.000       100.00        1,050.00
-     DUI.ASX  2018 Feb 22    17828.000      2018 Mar 14      17828.000       100.00        1,158.82
-     DUI.ASX  2017 Aug 30    14600.000      2017 Sep 22      14600.000       100.00        1,168.00
-     CIN.ASX  2018 Feb 28     2000.000      2018 Mar 20       2000.000       100.00        1,020.00
-     CIN.ASX  2017 Aug 31     2000.000      2017 Sep 25       2000.000       100.00        1,360.00
-     CDM.ASX  2018 Apr 09    85158.000      2018 Apr 23      85158.000       100.00        3,406.32
-     CDM.ASX  2017 Sep 08    40244.000      2017 Sep 18      40244.000       100.00        1,609.76
-     CBA.ASX  2018 Feb 14      605.000      2018 Mar 28        605.000       100.00        1,210.00
-     CAM.ASX  2018 Apr 03    70000.000      2018 Apr 27      70000.000       100.00          875.00
-     CAM.ASX  2018 Jan 03    70000.000      2018 Jan 25      70000.000       100.00          875.00
-     CAM.ASX  2017 Oct 03    50000.000      2017 Oct 27      50000.000       100.00          625.00
-     CAM.ASX  2017 Jul 06    50000.000      2017 Jul 28      50000.000       100.00          625.00
-     BST.ASX  2018 Mar 08    57673.000      2018 Mar 23      57673.000       100.00          720.91
-     BST.ASX  2017 Sep 05    87673.000      2017 Sep 23      77673.000        88.59        1,315.10
-     BHP.ASX  2018 Mar 08     4700.000      2018 Mar 27       4700.000       100.00        3,317.51
-     BHP.ASX  2017 Sep 07     4700.000      2017 Sep 26       4700.000       100.00        2,488.61
-     AUI.ASX  2018 Feb 22     7844.000      2018 Mar 14       7844.000       100.00        1,255.04
-     AUI.ASX  2017 Aug 30     3450.000      2017 Sep 23       3450.000       100.00          638.25
-     ARG.ASX  2018 Feb 16     5650.000      2018 Mar 09       5650.000       100.00          875.75
-     ARG.ASX  2017 Aug 25     5650.000      2017 Sep 15       5650.000       100.00          904.00
-     AMH.ASX  2017 Aug 07    47500.000      2017 Aug 24      47500.000       100.00        1,662.50
-     ALI.ASX  2018 Mar 02    22632.000      2018 Mar 23      22632.000       100.00          282.90
-     ALI.ASX  2017 Sep 08    22632.000      2017 Sep 29      22632.000       100.00          565.80
-     AFI.ASX  2018 Feb 08    11533.000      2018 Feb 23      11533.000       100.00        1,153.30
-     AFI.ASX  2017 Aug 08     4400.000      2017 Aug 30       4400.000       100.00          616.00
-     _______________________________________________________________________________________________
-     Qualified Dividends     44,207.16                                        99.97       44,357.19
+Detailed Dividend Qualification Report
+For the period starting 2017 Jul 01 and ending 2018 Jun 30
+
+   Dividends
+       Asset   Ex-Div Date Eligible Units   Payment Date      Qualified    % Qualified       Payment
+      _______________________________________________________________________________________________
+      WLE.ASX  2018 Apr 12    31667.000      2018 Apr 27      31667.000       100.00          791.68
+      WLE.ASX  2017 Nov 23    31667.000      2017 Dec 06      31667.000       100.00          633.34
+    WHFPB.ASX  2018 May 23      191.000      2018 Jun 12        191.000       100.00          668.50
+    WHFPB.ASX  2017 Nov 24      191.000      2017 Dec 12        191.000       100.00          668.50
+      WHF.ASX  2018 May 23     6710.000      2018 Jun 12       6710.000       100.00          603.90
+      WHF.ASX  2017 Nov 24     6710.000      2017 Dec 12       6710.000       100.00          587.12
+      WAA.ASX  2018 Apr 12    58500.000      2018 Apr 27      58500.000       100.00        1,667.25
+      WAA.ASX  2017 Oct 17    42500.000      2017 Oct 27      42500.000       100.00        1,168.75
+      TLS.ASX  2018 Feb 28     8000.000      2018 Mar 29       8000.000       100.00          880.00
+      TGG.ASX  2017 Sep 07    40000.000      2017 Sep 22      40000.000       100.00        1,800.00
+      MQG.ASX  2017 Nov 07      154.000      2017 Dec 13        154.000       100.00          315.70
+      MQG.ASX  2017 May 16      154.000      2017 Jul 03        154.000       100.00          431.20
+      MLT.ASX  2018 Feb 14    14121.000      2018 Mar 01      14121.000       100.00        1,242.65
+      MLT.ASX  2017 Aug 10    10700.000      2017 Sep 05      10700.000       100.00        1,070.00
+      FSI.ASX  2018 Feb 26    28000.000      2018 Mar 13      28000.000       100.00        1,050.00
+      FSI.ASX  2017 Aug 17    28000.000      2017 Sep 13      28000.000       100.00        1,050.00
+      DUI.ASX  2018 Feb 22    17828.000      2018 Mar 14      17828.000       100.00        1,158.82
+      DUI.ASX  2017 Aug 30    14600.000      2017 Sep 22      14600.000       100.00        1,168.00
+      CTH.UNL  2017 Oct 19        1.000      2017 Nov 07          1.000       100.00      440,468.83
+      CIN.ASX  2018 Feb 28     2000.000      2018 Mar 20       2000.000       100.00        1,020.00
+      CIN.ASX  2017 Aug 31     2000.000      2017 Sep 25       2000.000       100.00        1,360.00
+      CDM.ASX  2018 Apr 09    85158.000      2018 Apr 23      85158.000       100.00        3,406.32
+      CDM.ASX  2017 Sep 08    40244.000      2017 Sep 18      40244.000       100.00        1,609.76
+      CBA.ASX  2018 Feb 14      605.000      2018 Mar 28        605.000       100.00        1,210.00
+      CAM.ASX  2018 Apr 03    70000.000      2018 Apr 27      70000.000       100.00          875.00
+      CAM.ASX  2018 Jan 03    70000.000      2018 Jan 25      70000.000       100.00          875.00
+      CAM.ASX  2017 Oct 03    50000.000      2017 Oct 27      50000.000       100.00          625.00
+      CAM.ASX  2017 Jul 06    50000.000      2017 Jul 28      50000.000       100.00          625.00
+      BST.ASX  2018 Mar 08    57673.000      2018 Mar 23      57673.000       100.00          720.91
+      BST.ASX  2017 Sep 05    87673.000      2017 Sep 23      77673.000        88.59        1,315.10
+      BHP.ASX  2018 Mar 08     4700.000      2018 Mar 27       4700.000       100.00        3,317.51
+      BHP.ASX  2017 Sep 07     4700.000      2017 Sep 26       4700.000       100.00        2,488.61
+      AUI.ASX  2018 Feb 22     7844.000      2018 Mar 14       7844.000       100.00        1,255.04
+      AUI.ASX  2017 Aug 30     3450.000      2017 Sep 23       3450.000       100.00          638.25
+      ARG.ASX  2018 Feb 16     5650.000      2018 Mar 09       5650.000       100.00          875.75
+      ARG.ASX  2017 Aug 25     5650.000      2017 Sep 15       5650.000       100.00          904.00
+      AMH.ASX  2017 Aug 07    47500.000      2017 Aug 24      47500.000       100.00        1,662.50
+      ALI.ASX  2018 Mar 02    22632.000      2018 Mar 23      22632.000       100.00          282.90
+      ALI.ASX  2017 Sep 08    22632.000      2017 Sep 29      22632.000       100.00          565.80
+      AFI.ASX  2018 Feb 08    11533.000      2018 Feb 23      11533.000       100.00        1,153.30
+      AFI.ASX  2017 Aug 08     4400.000      2017 Aug 30       4400.000       100.00          616.00
+      _______________________________________________________________________________________________
+      Qualified Dividends    484,675.99                                        99.97      484,825.99
 ```
 
 **A detailed capital gains report** Gains and losses are classified as _LONG_ (made on assets held more
@@ -471,8 +811,7 @@ After Application of Short Losses
 	     Losses Carried Forward =>      7,100.45
 
 No Name Pty Ltd
-Realized Gains Report for Period Ending 2019 Jun 30
-
+Realized Capital Gains Report for Period Ending 2019 Jun 30
           Asset     Parcel   Units           Cost        From           To         Price         Proceeds       Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
          AYF.ASX       0    2000.000      11,900.00  2018 Sep 05   2019 May 08        5.80      11,600.00      11,737.09      11,737.09        (137.09)   Short Losses       (137.09)        5.9500
                        1    2257.000      13,338.87  2018 Oct 11   2019 May 08        5.80      13,090.60      13,121.23      13,121.23         (30.63)   Short Losses        (30.63)        5.9100
@@ -498,13 +837,13 @@ Realized Gains Report for Period Ending 2019 Jun 30
           Asset     Parcel   Units           Cost        From           To         Price         Proceeds       Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
          TLS.ASX       0    8000.000      28,320.00  2017 Nov 02   2018 Oct 24        3.12      24,970.05      28,351.15      28,351.15      (3,381.10)   Short Losses     (3,381.10)        3.5400
       ______________________________________________________________________________________________________________________________________________________________________________________________
-                           27825.000      88,423.65  2017 Nov 02   2018 Oct 24        3.12      24,970.05      28,351.15      28,351.15      (3,381.10)   Short Losses     (3,381.10)
+                            8000.000      88,423.65  2017 Nov 02   2018 Oct 24        3.12      24,970.05      28,351.15      28,351.15      (3,381.10)   Short Losses     (3,381.10)
 
           Asset     Parcel   Units           Cost        From           To         Price         Proceeds       Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
          MQG.ASX       0      98.000       7,575.89  2016 Aug 10   2019 May 08      124.03      12,154.94       7,523.64       7,523.64       4,631.30    Long Gains        4,631.30        77.3050
                        2       2.000         331.10  2018 Dec 18   2019 May 08      124.03         248.06         329.77         329.77         (81.71)   Short Losses        (81.71)      165.5500
       ______________________________________________________________________________________________________________________________________________________________________________________________
-                             156.000      12,236.07  2016 Aug 10   2019 May 08      124.03      12,403.00       7,853.42       7,853.42       4,549.58    Short Losses        (81.71)
+                             100.000      12,236.07  2016 Aug 10   2019 May 08      124.03      12,403.00       7,853.42       7,853.42       4,549.58    Short Losses        (81.71)
                                                                                                                                                           Long Gains        4,631.30
 
           Asset     Parcel   Units           Cost        From           To         Price         Proceeds       Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
@@ -518,12 +857,12 @@ Realized Gains Report for Period Ending 2019 Jun 30
           Asset     Parcel   Units           Cost        From           To         Price         Proceeds       Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
          CIN.ASX       0     609.000      19,661.33  2017 Aug 10   2018 Oct 25       31.15      18,971.94      19,681.13      19,681.13        (709.19)   Long Losses        (709.19)       32.2846
       ______________________________________________________________________________________________________________________________________________________________________________________________
-                            4000.000     125,180.81  2017 Aug 10   2018 Oct 25       31.15      18,971.94      19,681.13      19,681.13        (709.19)   Long Losses        (709.19)
+                             609.000     125,180.81  2017 Aug 10   2018 Oct 25       31.15      18,971.94      19,681.13      19,681.13        (709.19)   Long Losses        (709.19)
 
           Asset     Parcel   Units           Cost        From           To         Price         Proceeds       Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
          CDM.ASX       0    9302.000      11,720.52  2017 Aug 10   2018 Oct 31        1.07       9,979.70      11,733.41      11,733.41      (1,753.71)   Long Losses      (1,753.71)        1.2600
       ______________________________________________________________________________________________________________________________________________________________________________________________
-                          100158.000     129,763.95  2017 Aug 10   2018 Oct 31        1.07       9,979.70      11,733.41      11,733.41      (1,753.71)   Long Losses      (1,753.71)
+                            9302.000     129,763.95  2017 Aug 10   2018 Oct 31        1.07       9,979.70      11,733.41      11,733.41      (1,753.71)   Long Losses      (1,753.71)
 
           Asset     Parcel   Units           Cost        From           To         Price         Proceeds       Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
         CAMG.ASX       0    8334.000       8,000.64  2017 Dec 14   2018 Oct 25        1.00       8,314.05       8,000.64       8,000.64         313.41    Short Gains         313.41         0.9600
@@ -542,14 +881,14 @@ Realized Gains Report for Period Ending 2019 Jun 30
                        9    4775.000       4,345.25  2018 Oct 31   2019 May 08        0.95       4,536.25       4,365.20       4,365.20         171.05    Short Gains         171.05         0.9100
                       10    4310.000       3,879.00  2018 Nov 01   2019 May 08        0.95       4,094.50       3,879.00       3,879.00         215.50    Short Gains         215.50         0.9000
       ______________________________________________________________________________________________________________________________________________________________________________________________
-                          107627.000      98,792.53  2016 Oct 04   2019 May 08        0.95      72,303.83      69,662.29      69,662.29       2,641.54    Short Gains         692.67
+                           77627.000      98,792.53  2016 Oct 04   2019 May 08        0.95      72,303.83      69,662.29      69,662.29       2,641.54    Short Gains         692.67
                                                                                                                                                           Long Losses        (467.64)
                                                                                                                                                           Long Gains        2,416.50
 
           Asset     Parcel   Units           Cost        From           To         Price         Proceeds       Reduced       Adjusted      Accounting      Type            Taxable         Per Unit
-         BHP.ASX       2     700.000      15,582.00  2017 Jun 21   2018 Oct 24       32.58      22,804.05      15,611.95      15,611.95       7,192.10    Long Gains        7,192.10        22.2600
+         BHP.ASX       1     700.000      15,582.00  2017 Jun 21   2018 Oct 24       32.58      22,804.05      15,611.95      15,611.95       7,192.10    Long Gains        7,192.10        22.2600
       ______________________________________________________________________________________________________________________________________________________________________________________________
-                            5425.000     126,842.17  2016 Sep 30   2018 Oct 24       32.58      22,804.05      15,611.95      15,611.95       7,192.10    Long Gains        7,192.10
+                             700.000     126,842.17  2016 Sep 30   2018 Oct 24       32.58      22,804.05      15,611.95      15,611.95       7,192.10    Long Gains        7,192.10
 
       ______________________________________________________________________________________________________________________________________________________________________________________________
       ______________________________________________________________________________________________________________________________________________________________________________________________
@@ -749,7 +1088,7 @@ After Application of Deferred Losses
 
 ```
 
-**A Depreciation Report** (not detailed)
+**A Depreciation Report** (not detailed) [Depreciation](https://github.com/oycar/minus-plus/wiki/More-Minus-Plus-Examples.md). is calculated automatically when depreciating *ASSET.FIXED* accounts are used.
 ```
 No Name Pty Ltd
 Depreciation Schedule for the Period [2017 Jul 01, 2018 Jul 01]
@@ -780,106 +1119,104 @@ Depreciation Schedule for the Period [2017 Jul 01, 2018 Jul 01]
 
 # The Transaction Listing #
 
-The other useful output from _Minus Plus_ is the transaction listing. This is broadly similar to the input journal
+The other useful output from _Minus Plus_ is the transaction listing produced when a journal file is processed. This is broadly similar to the input journal
 but several transactions have been expanded,
 ```
-2008 Jan 21,   WILKINS.CON,          CASH,       10.00,           , # Contribution
-2008 Feb 08,          CASH,     BANK.FEES,       10.00,           , # Bank Fees
-2008 Feb 20,   WILKINS.CON,           ANZ,       55.50,           , # Contribution
-2008 Feb 20,      EMMA.NON,           ANZ,    80320.44,           , # Contribution
-2008 Feb 20,           ANZ,       BHP.ASX,    80370.44,   2076.000, 50.00, # BHP Shares Initial Investment, [[BHP Holding Statement 2008 Feb]], [[BHP Buy 2008 Feb]]
-2008 Feb 29,   WILKINS.CON,          CASH,      500.00,           , # Contribution
-2008 Mar 03,          CASH,         ADMIN,      374.00,           , # Simple Fund Subscription
-2008 Mar 04,          CASH,        ESAVER,      125.00,           , # Transfer to Savings
-2008 Mar 04, WILKINS.TAX-FREE,        ESAVER,     1583.44,           , # WILKINS Roll in
-2008 Mar 04, WILKINS.TAXABLE,        ESAVER,   146525.18,           , # WILKINS Roll in
-2008 Mar 05,           ANZ,          CASH,        5.49,           , # Transfer to Bank
-2008 Mar 06,          CASH,        ESAVER,        6.48,           , # Transfer to Savings
-2008 Mar 12,        ESAVER,    TERM00.CUA,    70000.00,           , 2008 Jun 12, # Term deposit 3 months
-2008 Mar 12,        ESAVER,           ANZ,    50000.00,           , # Transfer to ANZ Account
-2008 Mar 13,           ANZ,     PXUPA.ASX,    10982.95,    150.000, 32.95, # Initial Investment PXUPA, [[PXUPA Holding Statement 2008 Mar]], [[PXUPA Buy 2008 Mar]]
-2008 Mar 13,           ANZ,     BENPA.ASX,    13270.45,    150.000, 32.95, # Initial Investment BENPA, [[BENPA Holding Statement 2008 Mar]], [[BENPA Buy 2008 Mar]]
-2008 Mar 13,           ANZ,     SGBPD.ASX,    10537.95,    110.000, 32.95, # Initial Investment SGBPD, [[SGBPD Holding Statement 2008 Mar]], [[SGBPD Buy 2008 Mar]]
-2008 Mar 13,           ANZ,     IAGPB.ASX,    14732.95,    150.000, 32.95, # Initial Investment IAGPB, [[IAGPB Holding Statement 2008 Mar]], [[IAGPB Buy 2008 Mar]]
-2008 Mar 13,           ANZ,        ESAVER,      475.00,           , # Transfer to ESAVER
-2008 Mar 18,       ANZ.INT,           ANZ,       50.29,           , # Interest (ANZ)
-2008 Mar 18, I_TAX.BHP.ASX,      FRANKING,      284.15,           , # BHP.ASX Franking Credits
-2008 Mar 18,   DIV.BHP.ASX,          CASH,      663.02,           , 2008 Feb 25, # BHP 356th Dividend, [[BHP Dividend 2008 Mar]]
-2008 Mar 19,          CASH,        ESAVER,      663.00,           , # Transfer to ESAVER
-2008 Mar 21, # CUA Bank Statements, [[CUA Statement 2008 Mar]]
-2008 Mar 28,           ANZ,          CASH,       50.00,           , # Transfer to CUA
-2008 Mar 29,          CASH,        ESAVER,       50.00,           , # Transfer to ESAVER
-2008 Apr 01,       ESA.INT,        ESAVER,      337.05,           , # eSaver Interest
-2008 Apr 04,     EMMA.WORK,          CASH,     7895.06,           , # Employer Contribution
-2008 Apr 05,          CASH,        ESAVER,     7895.01,           , # Transfer to ESAVER
-2008 Apr 09,   WILKINS.NON,           ANZ,     8382.00,           , # Contributions (WILKINS.
-2008 Apr 09,           ANZ,       BHP.ASX,     8432.00,    200.000, 50.00, # BHP in specie transfer (200 units), [[BHP Holding Statement 2008 Apr]], [[BHP Buy 2008 Apr]]
-2008 Apr 09,        ESAVER,           ANZ,       50.00,           , # Transfer to ANZ Account
-2008 Apr 12,   WILKINS.NON,        ESAVER,    14000.00,           , # Contribution
-2008 Apr 18,       ANZ.INT,           ANZ,        0.01,           , # Interest (ANZ)
-2008 Apr 23,   WILKINS.SPC,        ESAVER,     3000.00,           , # Spouse contribution
-2008 May 01,       ESA.INT,        ESAVER,      268.98,           , # Interest (ESaver)
-2008 May 01,        ESAVER,          CASH,    48100.00,           , # Transfer to Cash
-2008 May 01, I_TAX.BENPA.ASX,      FRANKING,      197.46,           , # BENPA.ASX Franking Credits
-2008 May 01, DIV.BENPA.ASX,          CASH,      460.74,           , 2008 Apr 14, # BENPA Interim Dividend, [[BENPA Dividend 2008 May]]
-2008 May 05,          CASH,      FARM.990,    48500.00,      1.000, # Down payment on Farm
-2008 May 09,     EMMA.WORK,          CASH,    14183.06,           , # Employer Contribution
-2008 May 10,          CASH,        ESAVER,    14200.00,           , # Transfer to ESAVER
-2008 May 12,   WILKINS.NON,        ESAVER,    37500.00,           , # Contribution
-2008 May 12,   WILKINS.CON,        ESAVER,    12500.00,           , # Contribution
-2008 May 12,          CASH,        ESAVER,       23.88,           , # Transfer to ESAVER
-2008 May 12,          CASH,        ESAVER,   318539.01,           , # Transfer to ESAVER
-2008 May 12, EMMA.TAX-FREE,          CASH,     5000.00,           , # Emma's Rollin
-2008 May 12,  EMMA.TAXABLE,          CASH,   313539.01,           , # Emma's Rollin
-2008 May 20, I_TAX.SGBPD.ASX,      FRANKING,       73.31,           , # SGBPD.ASX Franking Credits
-2008 May 20, DIV.SGBPD.ASX,          CASH,      171.06,           , 2008 May 04, # Dividends (SGBPD), [[SGBPD Dividend 2008 May]]
-2008 May 21,          CASH,        ESAVER,      190.00,           , # Transfer to ESAVER
-2008 May 31,       ESA.INT,        ESAVER,     1557.40,           , # Interest (ESaver)
-2008 Jun 06,     EMMA.WORK,          CASH,    14022.36,           , # Employer Contribution
-2008 Jun 07,          CASH,        ESAVER,    14023.00,           , # Transfer to ESAVER
-2008 Jun 12,    TERM00.INT,        ESAVER,     1314.47,           , # Interest (CUA Term Deposit)
-2008 Jun 12,    TERM00.CUA,        ESAVER,    70000.00,           , # Close term deposit
-2008 Jun 16, I_TAX.IAGPB.ASX,      FRANKING,      145.36,           , # IAGPB.ASX Franking Credits
-2008 Jun 16, DIV.IAGPB.ASX,          CASH,      339.18,           , 2008 May 28, # IAGPB Dividend, [[IAGPB Dividend 2008 Jun]]
-2008 Jun 16,     IAGPB.ASX,          CASH,    15000.00,   -150.000, # Disposal of 150 units in IAGPB.ASX - No Brokerage, [[IAGPB Sell 2008 Jun]], [[IAGPB Holding Statement 2008 Jun]]
-2008 Jun 16,          CASH,        ESAVER,    15339.00,           , # Transfer to ESAVER
-2008 Jun 26,        ESAVER,          CASH,   436550.00,           , # Transfer from ESAVER
-2008 Jun 26,          CASH,      FARM.990,   436401.85,          I, 2008 May 05, # Farm Final Installment
-2008 Jun 26,          CASH,      FARM.990,        5.00,          I, 2008 May 05, # Bank Charges for Bank Cheque
-2008 Jun 27,        ESAVER,          CASH,      600.00,           , # Transfer from ESAVER
-2008 Jun 29,        ESAVER,          CASH,    26100.00,           , # Transfer to Cash
-2008 Jun 30, FOR.PXUPA.ASX,          CASH,      726.63,           , # PXUPA distribution, [[PXUPA Distribution 2008 Jun]]
-2008 Jun 30,      CASH.INT,          CASH,        3.44,           , # Cash A/C Interest
-2008 Jun 30,     EMMA.WORK,          CASH,    12576.00,           , # Employer Contribution
-2008 Jun 30,     EMMA.WORK,          CASH,     1607.06,           , # Employer Contribution
-2008 Jun 30,       ESA.INT,        ESAVER,     2252.98,           , # Interest (ESaver)
+2008 Jan 21    WILKINS.CON          CASH        10.00              # Contribution
+2008 Feb 08           CASH     BANK.FEES        10.00              # Bank Fees
+2008 Feb 20    WILKINS.CON           ANZ        55.50              # Contribution
+2008 Feb 20       EMMA.NON           ANZ     80320.44              # Contribution
+2008 Feb 20            ANZ       BHP.ASX     80370.44    2076.000  50.00  # BHP Shares Initial Investment [[BHP Holding Statement 2008 Feb]] [[BHP Buy 2008 Feb]]
+2008 Feb 29    WILKINS.CON          CASH       500.00              # Contribution
+2008 Mar 03           CASH         ADMIN       374.00              # Simple Fund Subscription
+2008 Mar 04           CASH        ESAVER       125.00              # Transfer to Savings
+2008 Mar 04  WILKINS.TAX-FREE        ESAVER      1583.44              # WILKINS Roll in
+2008 Mar 04  WILKINS.TAXABLE        ESAVER    146525.18              # WILKINS Roll in
+2008 Mar 05            ANZ          CASH         5.49              # Transfer to Bank
+2008 Mar 06           CASH        ESAVER         6.48              # Transfer to Savings
+2008 Mar 12         ESAVER    TERM00.CUA     70000.00              2008 Jun 12  # Term deposit 3 months
+2008 Mar 12         ESAVER           ANZ     50000.00              # Transfer to ANZ Account
+2008 Mar 13            ANZ     PXUPA.ASX     10982.95     150.000  32.95  # Initial Investment PXUPA [[PXUPA Holding Statement 2008 Mar]] [[PXUPA Buy 2008 Mar]]
+2008 Mar 13            ANZ     BENPA.ASX     13270.45     150.000  32.95  # Initial Investment BENPA [[BENPA Holding Statement 2008 Mar]] [[BENPA Buy 2008 Mar]]
+2008 Mar 13            ANZ     SGBPD.ASX     10537.95     110.000  32.95  # Initial Investment SGBPD [[SGBPD Holding Statement 2008 Mar]] [[SGBPD Buy 2008 Mar]]
+2008 Mar 13            ANZ     IAGPB.ASX     14732.95     150.000  32.95  # Initial Investment IAGPB [[IAGPB Holding Statement 2008 Mar]] [[IAGPB Buy 2008 Mar]]
+2008 Mar 13            ANZ        ESAVER       475.00              # Transfer to ESAVER
+2008 Mar 18        ANZ.INT           ANZ        50.29              # Interest (ANZ)
+2008 Mar 18    DIV.BHP.ASX          CASH       663.02              284.15  2008 Feb 25  # BHP 356th Dividend [[BHP Dividend 2008 Mar]]
+2008 Mar 19           CASH        ESAVER       663.00              # Transfer to ESAVER
+2008 Mar 21  # CUA Bank Statements [[CUA Statement 2008 Mar]]
+2008 Mar 28            ANZ          CASH        50.00              # Transfer to CUA
+2008 Mar 29           CASH        ESAVER        50.00              # Transfer to ESAVER
+2008 Apr 01        ESA.INT        ESAVER       337.05              # eSaver Interest
+2008 Apr 04      EMMA.WORK          CASH      7895.06              # Employer Contribution
+2008 Apr 05           CASH        ESAVER      7895.01              # Transfer to ESAVER
+2008 Apr 09    WILKINS.NON           ANZ      8382.00              # Contributions (WILKINS.
+2008 Apr 09            ANZ       BHP.ASX      8432.00     200.000  50.00  # BHP in specie transfer (200 units) [[BHP Holding Statement 2008 Apr]] [[BHP Buy 2008 Apr]]
+2008 Apr 09         ESAVER           ANZ        50.00              # Transfer to ANZ Account
+2008 Apr 12    WILKINS.NON        ESAVER     14000.00              # Contribution
+2008 Apr 18        ANZ.INT           ANZ         0.01              # Interest (ANZ)
+2008 Apr 23    WILKINS.SPC        ESAVER      3000.00              # Spouse contribution
+2008 May 01        ESA.INT        ESAVER       268.98              # Interest (ESaver)
+2008 May 01         ESAVER          CASH     48100.00              # Transfer to Cash
+2008 May 01  DIV.BENPA.ASX          CASH       460.74              197.46  2008 Apr 14  # BENPA Interim Dividend [[BENPA Dividend 2008 May]]
+2008 May 02           CASH       GBP.CBA     20000.00    9430.000  # Explicit Conversion, 1.0000 AUD translates to 0.4715 GBP
+2008 May 02           CASH           USD       536.60     500.000  # Market Conversion
+2008 May 06        GBP.CBA      BHP.FTSE     15112.78       4.000  75.19  # BHP Shares (London Market) [[BHP Holding Statement 2008 May]] [[BHP Buy 2008 May]]
+2008 May 06           CASH      FARM.990     48500.00       1.000  # Down payment on Farm
+2008 May 09      EMMA.WORK          CASH     14183.06              # Employer Contribution
+2008 May 10           CASH        ESAVER     14200.00              # Transfer to ESAVER
+2008 May 12    WILKINS.NON        ESAVER     37500.00              # Contribution
+2008 May 12    WILKINS.CON        ESAVER     12500.00              # Contribution
+2008 May 12           CASH        ESAVER        23.88              # Transfer to ESAVER
+2008 May 12           CASH        ESAVER    318539.01              # Transfer to ESAVER
+2008 May 12  EMMA.TAX-FREE          CASH      5000.00              # Emma's Rollin
+2008 May 12   EMMA.TAXABLE          CASH    313539.01              # Emma's Rollin
+2008 May 20  DIV.SGBPD.ASX          CASH       171.06              73.31  2008 May 04  # Dividends (SGBPD) [[SGBPD Dividend 2008 May]]
+2008 May 21           CASH        ESAVER       190.00              # Transfer to ESAVER
+2008 May 31        ESA.INT        ESAVER      1557.40              # Interest (ESaver)
+2008 Jun 02            USD          CASH       525.10    -500.000  # Market Conversion - AUD will be credited to the debit account
+2008 Jun 06      EMMA.WORK          CASH     14022.36              # Employer Contribution
+2008 Jun 07           CASH        ESAVER     14023.00              # Transfer to ESAVER
+2008 Jun 12     TERM00.INT        ESAVER      1314.47              # Interest (CUA Term Deposit)
+2008 Jun 12     TERM00.CUA        ESAVER     70000.00              # Close term deposit
+2008 Jun 16  DIV.IAGPB.ASX          CASH       339.18              145.36  2008 May 28  # IAGPB Dividend [[IAGPB Dividend 2008 Jun]]
+2008 Jun 16      IAGPB.ASX          CASH     15000.00    -150.000  # Disposal of 150 units in IAGPB.ASX - No Brokerage [[IAGPB Sell 2008 Jun]] [[IAGPB Holding Statement 2008 Jun]]
+2008 Jun 16           CASH        ESAVER     15339.00              # Transfer to ESAVER
+2008 Jun 26         ESAVER          CASH    436550.00              # Transfer from ESAVER
+2008 Jun 26           CASH      FARM.990    436401.85           I  2008 May 06  # Farm Final Installment
+2008 Jun 26           CASH      FARM.990         5.00           I  2008 May 06  # Bank Charges for Bank Cheque
+2008 Jun 27         ESAVER          CASH       600.00              # Transfer from ESAVER
+2008 Jun 29         ESAVER          CASH     26100.00              # Transfer to Cash
+2008 Jun 30  FOR.PXUPA.ASX          CASH       726.63              # PXUPA distribution [[PXUPA Distribution 2008 Jun]]
+2008 Jun 30       CASH.INT          CASH         3.44              # Cash A/C Interest
+2008 Jun 30      EMMA.WORK          CASH     12576.00              # Employer Contribution
+2008 Jun 30      EMMA.WORK          CASH      1607.06              # Employer Contribution
+2008 Jun 30        ESA.INT        ESAVER      2252.98              # Interest (ESaver)
 ```
 Above is the listing for the _Example_ folder; the document have not been located (because the document folder doesn't exist!), and this is indicated
 by them being shown surrounded by double square brackets. If the files were found they are presented as a URI instead; as in this clip from another listing:
 ```
-2014 Mar 20,        ESAVER,        DEBTOR,    15000.00,           , # ARG Buy SPP
-2014 Mar 21,          CASH,        ESAVER,      995.00,           , # Transfer to ESaver
-2014 Mar 21,           ANZ,          CASH,     1086.00,           , # Transfer to Cash
-2014 Mar 21,           ANZ,       TAX.GST,        1.81,           , # , II, # GST BHP.ASX
-2014 Mar 21,           ANZ,       BHP.ASX,     5854.90,    164.000, 18.14, # Buy 164 BHP, file:///Users/me/CloudStation/Projects/Accounts/WTDSF%20Documents/BHP%20Holding%20Statement%202014%20Mar.pdf, file:///Users/me/CloudStation/Projects/Accounts/WTDSF%20Documents/BHP%20Buy%202014%20Mar%2021.pdf
-2014 Mar 24,          CASH,        ESAVER,     1086.00,           , # Transfer to ESaver
-2014 Mar 26,        ESAVER,        DEBTOR,     4340.00,           , # TGG SPP, file:///Users/me/CloudStation/Projects/Accounts/WTDSF%20Documents/TGG%20Buy%202014%20Mar.pdf
-2014 Mar 26, I_TAX.BHP.ASX,      FRANKING,      360.60,           , # BHP.ASX Franking Credits
-2014 Mar 26,   DIV.BHP.ASX,          CASH,      841.41,           , 2014 Mar 03, # BHP Dividend, file:///Users/me/CloudStation/Projects/Accounts/WTDSF%20Documents/BHP%20Dividend%202014%20Mar.pdf
-2014 Mar 26,       AGF.DUE,       AGF.ASX,      518.94,    678.000, # AMP China Dist, file:///Users/me/CloudStation/Projects/Accounts/WTDSF%20Documents/AGF%20Holding%20Statement%202014%20Mar.pdf, file:///Users/me/CloudStation/Projects/Accounts/WTDSF%20Documents/AGF%20Distribution%202014%20Mar.pdf
-2014 Mar 27,          CASH,        ESAVER,      842.00,           , # Transfer to ESaver
-2014 Mar 31,        ESAVER,          CASH,     4500.00,           , # Transfer to Cash
-2014 Mar 31,       ESA.INT,        ESAVER,      152.15,           , # ESaver interest
-2014 Mar 31, I_TAX.WAM.ASX,      FRANKING,      305.46,           , # WAM.ASX Franking Credits
-2014 Mar 31,   DIV.WAM.ASX,       WAM.ASX,      712.73,    367.000, 2014 Mar 18, # WAM DRP, file:///Users/me/CloudStation/Projects/Accounts/WTDSF%20Documents/WAM%20Holding%20Statement%202014%20Mar.pdf, file:///Users/me/CloudStation/Projects/Accounts/WTDSF%20Documents/WAM%20Dividend%202014%20Mar.pdf
-2014 Apr 01, UBS_INCOME.DUE,    UBS_INCOME,      517.79,    538.467, # Diversified Credit Dist, file:///Users/me/CloudStation/Projects/Accounts/WTDSF%20Documents/UBS%20Distribution%202014%20Apr.pdf
-2014 Apr 01,   UBS_AUS.DUE,       UBS_AUS,      378.29,    345.976, # Australian Bond Dist, file:///Users/me/CloudStation/Projects/Accounts/WTDSF%20Documents/UBS%20Distribution%202014%20Apr.pdf
-2014 Apr 01,  UBS_CASH.DUE,      UBS_CASH,      123.31,    118.079, # Cash Fund Dist, file:///Users/me/CloudStation/Projects/Accounts/WTDSF%20Documents/UBS%20Distribution%202014%20Apr.pdf
-2014 Apr 01, UBS_FIXED.DUE,     UBS_FIXED,      497.58,    564.022, # Diversified Fixed Income Dist, file:///Users/me/CloudStation/Projects/Accounts/WTDSF%20Documents/UBS%20Distribution%202014%20Apr.pdf
+2019 May 02        WFT.DUE    SETTLE.CBA     30000.00              # Interim 2019 Distribution from WFT [[WFT Distribution 2019 May]]
+2019 May 03   TERM_K14.INT           CBA      1718.36              # Term Deposit Interest
+2019 May 08        AYF.ASX       AYF.DUE      1176.63              # Return of Capital file:///Users/me/CloudStation/Projects/Accounts/KSH%20Documents/AYF%20Annual%20Tax%20Statement%202019%20Jun.pdf
+2019 May 08        AYF.ASX     DISPOSALS     70771.60  -12202.000  # Sell to CWSF (off-market) file:///Users/me/CloudStation/Projects/Accounts/KSH%20Documents/AYF%20Sell%202019%20May.pdf file:///Users/me/CloudStation/Projects/Accounts/KSH%20Documents/AYF%20Holding%20Statement%202019%20May.pdf
+2019 May 08        MQG.ASX     DISPOSALS     12154.94     -98.000  # Sell 98 units FIFO file:///Users/me/CloudStation/Projects/Accounts/KSH%20Documents/MQG%20Sell%202019%20May.pdf file:///Users/me/CloudStation/Projects/Accounts/KSH%20Documents/MQG%20Holding%20Statement%202019%20May.pdf
+2019 May 08        MQG.ASX     DISPOSALS       248.06      -2.000  2018 Dec 18  # Sell 2 specified units file:///Users/me/CloudStation/Projects/Accounts/KSH%20Documents/MQG%20Sell%202019%20May.pdf file:///Users/me/CloudStation/Projects/Accounts/KSH%20Documents/MQG%20Holding%20Statement%202019%20May.pdf
+2019 May 08        BST.ASX     DISPOSALS     18956.30  -19954.000  # Sell BST file:///Users/me/CloudStation/Projects/Accounts/KSH%20Documents/BST%20Sell%202019%20May.pdf file:///Users/me/CloudStation/Projects/Accounts/KSH%20Documents/BST%20Holding%20Statement%202019%20May.pdf
+2019 May 08        FSI.ASX     DISPOSALS     48300.00  -28000.000  # Sell FSI file:///Users/me/CloudStation/Projects/Accounts/KSH%20Documents/FSI%20Sell%202019%20May.pdf file:///Users/me/CloudStation/Projects/Accounts/KSH%20Documents/FSI%20Holding%20Statement%202019%20May.pdf
+2019 May 08      DISPOSALS       CIN.ASX     60960.00    2000.000  # Buy Carlton form KSH file:///Users/me/CloudStation/Projects/Accounts/KSH%20Documents/CIN%20Holding%20Statement%202019%20May.pdf file:///Users/me/CloudStation/Projects/Accounts/KSH%20Documents/CIN%20Buy%202019%20May.pdf
+2019 May 08      DISPOSALS       CIW.ASX     20208.15   44907.000  # Buy Clime Investments for KSH file:///Users/me/CloudStation/Projects/Accounts/KSH%20Documents/CIW%20Holding%20Statement%202019%20May.pdf file:///Users/me/CloudStation/Projects/Accounts/KSH%20Documents/CIW%20Buy%202019%20May.pdf
+2019 May 08      DISPOSALS       TGG.ASX     67770.00   54000.000  # Buy Templeton Global Growth for KSH file:///Users/me/CloudStation/Projects/Accounts/KSH%20Documents/TGG%20Holding%20Statement%202019%20May.pdf file:///Users/me/CloudStation/Projects/Accounts/KSH%20Documents/TGG%20Buy%202019%20May.pdf
+2019 May 08      DISPOSALS       CAM.ASX     74316.88   84451.000  # Buy Clime Capital for KSH file:///Users/me/CloudStation/Projects/Accounts/KSH%20Documents/CAM%20Holding%20Statement%202019%20May.pdf file:///Users/me/CloudStation/Projects/Accounts/KSH%20Documents/CAM%20Buy%202019%20May.pdf
+2019 May 08      DISPOSALS       TLS.ASX     32900.00   10000.000  # Buy Telstra for KSH file:///Users/me/CloudStation/Projects/Accounts/KSH%20Documents/TLS%20Holding%20Statement%202019%20May.pdf file:///Users/me/CloudStation/Projects/Accounts/KSH%20Documents/TLS%20Buy%202019%20May.pdf
+2019 May 08      DISPOSALS       MLT.ASX    113724.80   25385.000  # Buy Milton for KSH file:///Users/me/CloudStation/Projects/Accounts/KSH%20Documents/MLT%20Holding%20Statement%202019%20May.pdf file:///Users/me/CloudStation/Projects/Accounts/KSH%20Documents/MLT%20Buy%202019%20May.pdf
+2019 May 09     SETTLE.CBA     DISPOSALS    147000.00              # Settle Up
+2019 May 09        EREWARD     DISPOSALS     72448.93              # Settle up
+2019 May 09   TERM_K13.INT  TERM_K13.CBA      1867.74              # term deposit
 ```
 The documents can be stored on a remote server if a suitable _Document_Protocol_ is defined, e.g.
 ```
-<<,Document_Protocol, https://,>>
+<< Document_Protocol https:// >>
 ```
 
 [Next](https://github.com/oycar/minus-plus/wiki/More-Minus-Plus-Examples)
