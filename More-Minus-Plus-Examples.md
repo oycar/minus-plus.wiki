@@ -439,7 +439,6 @@ also requires a leaf name change and produces
 ##   MLT.ASX Qualified Units =>  10465.000
 ##
 ```
-As with any _control record_ the date is that carried from the previous transaction.
 At the end of the financial year the old asset name will be shown as disposed
 with zero gains; the new asset will be an accurate copy albeit with a possibly
 changed number of units.
@@ -514,7 +513,7 @@ explicitly calculate the journal currency amount and use that.
 
 An example of overriding the stored exchange rate using an intermediate transaction with an explicit exchange rate, extra complexity but more flexibility
 ```
-## Buying foreign assets using an explicit exchange rate - 
+## Buying foreign assets using an explicit exchange rate -
 ## One option would be simply to use a control action
 ## 2008-May-06                   SET                                   PRICE        GBP          0.4788     # The reciprocal (for an exchange rate) of 15112.78/7236.00
 ## 2008-May-06               GBP.CBA           ASSET.CAPITAL.SHARES:BHP.FTSE        GBP       7236.00       4.000         36.00          [B]             [H]            # BHP Shares (London Market)
