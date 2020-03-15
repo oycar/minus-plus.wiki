@@ -71,7 +71,8 @@ More options are available however,
 * **-Z**               Zero - don't print any reports
 
 
-If not specified the default report toggles are **-BCOT**.
+If not specified the default report toggles are **-BCOT**, i.e. the balance sheet,
+statement of  capital and forex gains, the operating statement and the tax statement.
 
 Reports are written to the the standard error stream, so here are some example commands
 ```

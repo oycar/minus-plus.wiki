@@ -354,7 +354,8 @@ But if the parcels were labelled three separate parcels will be saved with avera
 ```
 
 
-Normally assets are disposed off in a first-in-first-out (FIFO) way; but this can be overridden using either the parcel purchase date or (when available) the parcel label;
+Normally assets are disposed off in a first-in-first-out (FIFO) way; but this can be overridden using either automatic selection of parcels, or manual selection using the parcel purchase date
+or (when available) the parcel label;
 a label needs only to be unique to each asset.
 Thus a later sale could be
 ```
@@ -381,6 +382,21 @@ But a different result to
 2013-Feb-19   WAA.ASX          ANZ         2345.31     -2000     4.69      GST      "Second"   # Disposal of 2000 units of WAA.ASX from parcel "Second" 2011-Feb-17
 2013-Feb-19   WAA.ASX          ANZ         1172.65     -1000     2.35      GST      "First"    # Disposal of 1000 units of WAA.ASX purchased on 2011-Feb-17
 ```
+
+Apart from selling parcels in a FIFO order - the default - parcels can be disposed of in a last-in-first-out order "LIFO", a least-tax to pay order "LSTX", or
+a most-tax to pay order "MSTX".
+```
+
+# DATE       CREDIT ACCOUNT DEBIT ACCOUNT   AMOUNT     UNITS  BROKERAGE  PARCEL-ORDER   GST-FLAG  DOCUMENTS COMMENTS
+#______________________________________________________________________________________________________________________
+2013-Feb-19   WAA.ASX           ANZ        4277.84     -3648    8.56                      GST      [S] [H]  # Disposal of 3648 units of WAA.ASX using FIFO (default)
+2013-Feb-19   WAA.ASX           ANZ        4277.84     -3648    8.56       "FIFO"         GST      [S] [H]  # Disposal of 3648 units of WAA.ASX using FIFO (default)
+2013-Feb-19   WAA.ASX           ANZ        4277.84     -3648    8.56       "LIFO"         GST      [S] [H]  # Disposal of 3648 units of WAA.ASX using LIFO
+2013-Feb-19   WAA.ASX           ANZ        4277.84     -3648    8.56       "LSTX"         GST      [S] [H]  # Disposal of 3648 units of WAA.ASX minimizing tax "LSTX"
+2013-Feb-19   WAA.ASX           ANZ        4277.84     -3648    8.56       "MSTX"         GST      [S] [H]  # Disposal of 3648 units of WAA.ASX maximizing tax "MSTX"
+```
+
+The parcel-ordering is implemented as a special parcel label, so as a consequence the labels "FIFO", "LIFO", "MSTX" and "LSTX" cannot be used as ordinary parcel labels.
 
 # Company Buy-Backs and Deemed Income #
 
